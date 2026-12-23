@@ -1,4 +1,4 @@
-const RELEASE = "6f13c2257746";
+const RELEASE = "611ca83068be";
 const CACHE = "beauty-plus-admin-" + RELEASE;
 const SHELL = [
   "/admin/",

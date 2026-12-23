@@ -541,21 +541,73 @@ test("owner studio and public forms work on desktop and mobile with isolated API
     assert.match(await page.locator("#summaryPrice").textContent(), /65,000/);
     await page.locator("#tCourseSelect").selectOption("course-2");
     assert.equal(await page.locator("#tAmount").inputValue(), "75000");
+    const regNext = () =>
+      page.locator("#registrationForm [data-reg-next]:visible").click();
+    assert.equal(
+      await page.locator("#registrationForm [data-reg-step]:visible").count(),
+      1,
+      "Only one step is shown at a time",
+    );
+    await regNext();
+    assert.match(
+      await page.locator("#registrationForm .reg-error").textContent(),
+      /class time|choose one/i,
+      "A class with two times asks which one",
+    );
+    await page
+      .locator("#registrationForm [name=classTime]")
+      .last()
+      .check();
+    const chosenTime = await page
+      .locator("#registrationForm [name=classTime]")
+      .last()
+      .inputValue();
+    await regNext();
     await page.locator("#firstName").fill("Student");
     await page.locator("#lastName").fill("Applicant");
-    await page.locator("#email").fill("student@example.com");
+    await page.locator("#email").fill("student@");
     await page.locator("#phone").fill("8765550003");
+    await regNext();
+    assert.match(
+      await page.locator("#registrationForm .reg-error").textContent(),
+      /name@gmail\.com/,
+    );
+    await page.locator("#email").fill("student@example.com");
+    await regNext();
     await page.locator("#street1").fill("Test Street");
     await page.locator("#city").fill("Kingston");
     await page.locator("#trn").fill("000000000");
-    await page
-      .locator("#registrationForm [name=bp_payment]")
-      .selectOption("bank");
+    await regNext();
+    await page.goBack();
+    assert.equal(
+      await page.locator("#trn").inputValue(),
+      "000000000",
+      "The browser Back button returns one step with answers kept",
+    );
+    await regNext();
+    await page.locator("#registrationForm [name=bp_payment][value=bank]").check();
+    await regNext();
+    assert.match(await page.locator("#regReview").textContent(), /Test Street/);
+    await page.locator('[data-reg-edit="2"]').click();
+    await page.locator("#city").fill("Portmore");
+    await regNext();
+    assert.match(await page.locator("#regReview").textContent(), /Portmore/);
+    await page.locator("#registrationForm button[type=submit]").click();
+    assert.match(
+      await page.locator("#registrationForm .reg-error").textContent(),
+      /tick this box/,
+    );
     await page.locator("#registrationForm .bp-consent input").check();
     await page.locator("#registrationForm button[type=submit]").click();
     await page.waitForSelector(".bp-dialog[open]");
     assert.equal(submissions.at(-1).kind, "enrollment");
     assert.equal(submissions.at(-1).data.trn, "000000000");
+    assert.ok(submissions.at(-1).data.schedule.endsWith(chosenTime));
+    assert.match(submissions.at(-1).data.address, /Portmore/);
+    assert.match(
+      await page.locator(".bp-dialog[open]").textContent(),
+      /3 things/,
+    );
     await page.locator(".bp-dialog[open] .bp-close").click();
     await page.waitForFunction(() =>
       document

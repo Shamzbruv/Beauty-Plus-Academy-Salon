@@ -851,7 +851,7 @@
             background: rgba(255, 255, 255, 0.12);
         }
     </style>
-<link rel="stylesheet" href="assets/site.css?v=6f13c2257746"><script defer="" src="assets/site.js?v=6f13c2257746"></script></head>
+<link rel="stylesheet" href="assets/site.css?v=611ca83068be"><script defer="" src="assets/site.js?v=611ca83068be"></script></head>
 
 <body>
     <div class="noise"></div>
@@ -1081,98 +1081,143 @@
                     <div class="section-heading reveal">
                         <div class="section-kicker"><i class="fa-solid fa-pen-to-square"></i><span data-bp-text="enroll-text-80">Registration Form</span></div>
                         <h2><span data-bp-text="enroll-text-81">Register for Beauty Plus Academy.</span></h2>
-                        <p><span data-bp-text="enroll-text-82">Complete the form below. When you submit, WhatsApp will open with your registration details pre-filled and ready to send directly to Beauty Plus.</span></p>
+                        <p><span data-bp-text="enroll-text-82">Fill in the form below, check your details, and send it. You will get a reference number and payment instructions right away.</span></p>
+                    </div>
+
+                    <div class="reg-ready reveal">
+                        <div>
+                            <h3><span data-bp-text="enroll-text-reg-ready-title">To fill in this form, have:</span></h3>
+                            <ul>
+                                <li><span data-bp-text="enroll-text-reg-ready-1">Your TRN</span></li>
+                                <li><span data-bp-text="enroll-text-reg-ready-2">Your phone number and email</span></li>
+                                <li><span data-bp-text="enroll-text-reg-ready-3">Your home address</span></li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h3><span data-bp-text="enroll-text-reg-bring-title">To register, you also need:</span></h3>
+                            <ul>
+                                <li><span data-bp-text="enroll-text-reg-bring-1">A valid government-issued ID</span></li>
+                                <li><span data-bp-text="enroll-text-reg-bring-2">Two passport-size photos</span></li>
+                                <li><span data-bp-text="enroll-text-reg-bring-3">JMD $5,000 for the registration fee</span></li>
+                            </ul>
+                        </div>
                     </div>
 
                     <div class="form-shell">
                         <form class="form-card reveal" id="registrationForm">
-                            <div class="form-top">
-                                <h3>2026 Enrollment Form</h3>
-                                <p>Fill in your personal information, choose your course and preferred class time, then send your registration to Beauty Plus on WhatsApp.</p>
+                            <div class="reg-top">
+                                <p id="regStepNumber" role="status">Step 1 of 5</p>
+                                <ol class="reg-progress">
+                                    <li aria-current="step"><span>Course</span></li>
+                                    <li><span>About you</span></li>
+                                    <li><span>Address</span></li>
+                                    <li><span>Payment</span></li>
+                                    <li><span>Check &amp; send</span></li>
+                                </ol>
                             </div>
-                            <div class="form-body form-body-dark">
-                                <div class="form-section-title"><i class="fa-solid fa-user"></i> Applicant Information</div>
-                                <div class="form-grid">
+                            <div class="reg-body">
+                                <section data-reg-step="1" aria-labelledby="regTitle1">
+                                    <h4 id="regTitle1" tabindex="-1"><span data-bp-text="enroll-text-reg-step1-title">Which course do you want to do?</span></h4>
+                                    <p class="reg-help"><span data-bp-text="enroll-text-reg-step1-help">Tap the box and pick one course. The details will show below it.</span></p>
                                     <div class="field">
-                                        <label for="firstName">First Name</label>
-                                        <input id="firstName" name="firstName" type="text" placeholder="First name" required="">
+                                        <label for="courseSelect">Your course</label>
+                                        <select id="courseSelect" name="courseSelect" required data-missing="Please pick a course from the list."><option value="">Loading courses…</option></select>
                                     </div>
+                                    <div id="courseDetails" class="reg-course" aria-live="polite" hidden></div>
+                                    <div class="field" id="timeQuestion" role="group" aria-labelledby="timeLabel" hidden>
+                                        <span class="reg-label" id="timeLabel">Which class time suits you?</span>
+                                        <div class="radio-grid" id="scheduleOptions"></div>
+                                    </div>
+                                    <div class="field" id="approachQuestion" role="group" aria-labelledby="approachLabel" hidden>
+                                        <span class="reg-label" id="approachLabel">How do you want to learn?</span>
+                                        <div class="radio-grid">
+                                            <label class="radio-card"><input type="radio" name="approach" value="Face to Face"> Face to face, at the academy</label>
+                                            <label class="radio-card"><input type="radio" name="approach" value="Online"> Online</label>
+                                        </div>
+                                    </div>
+                                    <div class="field" id="kitOptionContainer" hidden>
+                                        <span class="reg-label">Do you want the training kit?</span>
+                                        <label class="terms-check"><input type="checkbox" id="kitOption" name="kitOption" value="Yes"><span id="kitOptionText">Include training kit</span></label>
+                                    </div>
+                                    <div class="reg-nav"><span></span><button type="button" class="btn btn-primary" data-reg-next="Next: about you →">Next: about you →</button></div>
+                                </section>
+                                <section data-reg-step="2" hidden aria-labelledby="regTitle2">
+                                    <h4 id="regTitle2" tabindex="-1"><span data-bp-text="enroll-text-reg-step2-title">Who is registering?</span></h4>
+                                    <p class="reg-help"><span data-bp-text="enroll-text-reg-step2-help">Use the student’s real name, and a phone and email you check often. We use them to reach you.</span></p>
+                                    <div class="form-grid">
+                                        <div class="field">
+                                            <label for="firstName">First name</label>
+                                            <input id="firstName" name="firstName" type="text" autocomplete="given-name" required data-missing="Please type your first name.">
+                                        </div>
+                                        <div class="field">
+                                            <label for="lastName">Last name</label>
+                                            <input id="lastName" name="lastName" type="text" autocomplete="family-name" required data-missing="Please type your last name.">
+                                        </div>
+                                        <div class="field full">
+                                            <label for="phone">Phone number</label>
+                                            <small class="reg-hint">Example: 876-555-1234</small>
+                                            <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="59" required data-missing="Please type your phone number.">
+                                        </div>
+                                        <div class="field full">
+                                            <label for="email">Email address</label>
+                                            <small class="reg-hint">Your invoice is linked to this email. Example: name@gmail.com</small>
+                                            <input id="email" name="email" type="email" autocomplete="email" required data-missing="Please type your email address.">
+                                        </div>
+                                    </div>
+                                    <div class="reg-nav"><button type="button" class="reg-back" data-reg-back>← Go back</button><button type="button" class="btn btn-primary" data-reg-next="Next: your address →">Next: your address →</button></div>
+                                </section>
+                                <section data-reg-step="3" hidden aria-labelledby="regTitle3">
+                                    <h4 id="regTitle3" tabindex="-1"><span data-bp-text="enroll-text-reg-step3-title">Where do you live, and what is your TRN?</span></h4>
+                                    <p class="reg-help"><span data-bp-text="enroll-text-reg-step3-help">Your TRN is the 9-digit number on your TRN card. We need it to register you.</span></p>
+                                    <div class="form-grid">
+                                        <div class="field full">
+                                            <label for="street1">Street address</label>
+                                            <small class="reg-hint">Example: 12 Main Street</small>
+                                            <input id="street1" name="street1" type="text" autocomplete="address-line1" required data-missing="Please type your street address.">
+                                        </div>
+                                        <div class="field full">
+                                            <label for="street2">Apartment, suite or unit <em>(you can skip this)</em></label>
+                                            <input id="street2" name="street2" type="text" autocomplete="address-line2">
+                                        </div>
+                                        <div class="field">
+                                            <label for="city">City or town</label>
+                                            <input id="city" name="city" type="text" autocomplete="address-level2" required data-missing="Please type your city or town.">
+                                        </div>
+                                        <div class="field">
+                                            <label for="state">Parish or state <em>(you can skip this)</em></label>
+                                            <input id="state" name="state" type="text" autocomplete="address-level1">
+                                        </div>
+                                        <div class="field">
+                                            <label for="trn">TRN (Tax Registration Number)</label>
+                                            <small class="reg-hint">Example: 123-456-789</small>
+                                            <input id="trn" name="trn" type="text" inputmode="numeric" autocomplete="off" maxlength="30" required data-missing="Please type your TRN. If you do not have it, message us on WhatsApp.">
+                                        </div>
+                                        <div class="field">
+                                            <label for="zip">Postal or zip code <em>(you can skip this)</em></label>
+                                            <input id="zip" name="zip" type="text" autocomplete="postal-code">
+                                        </div>
+                                    </div>
+                                    <div class="reg-nav"><button type="button" class="reg-back" data-reg-back>← Go back</button><button type="button" class="btn btn-primary" data-reg-next="Next: how to pay →">Next: how to pay →</button></div>
+                                </section>
+                                <section data-reg-step="4" hidden aria-labelledby="regTitle4">
+                                    <h4 id="regTitle4" tabindex="-1"><span data-bp-text="enroll-text-reg-step4-title">How will you pay the registration fee?</span></h4>
+                                    <p class="reg-help"><span data-bp-text="enroll-text-reg-step4-help">Do not pay yet. Pick a way to pay now. After you send this form, we show you exactly what to do.</span></p>
+                                    <div id="regPayment"></div>
                                     <div class="field">
-                                        <label for="lastName">Last Name</label>
-                                        <input id="lastName" name="lastName" type="text" placeholder="Last name" required="">
+                                        <label for="notes">Anything you want to ask or tell us? <em>(you can skip this)</em></label>
+                                        <textarea id="notes" name="notes" rows="3" maxlength="3000"></textarea>
                                     </div>
-                                    <div class="field">
-                                        <label for="email">Email Address</label>
-                                        <input id="email" name="email" type="email" placeholder="you@example.com" required="">
-                                    </div>
-                                    <div class="field">
-                                        <label for="phone">Phone Number</label>
-                                        <input id="phone" name="phone" type="tel" placeholder="876-000-0000" required="">
-                                    </div>
-                                    <div class="field full">
-                                        <label for="street1">Street Address</label>
-                                        <input id="street1" name="street1" type="text" placeholder="Street address" required="">
-                                    </div>
-                                    <div class="field full">
-                                        <label for="street2">Street Address Line 2</label>
-                                        <input id="street2" name="street2" type="text" placeholder="Apartment, suite, unit, etc.">
-                                    </div>
-                                    <div class="field">
-                                        <label for="city">City</label>
-                                        <input id="city" name="city" type="text" placeholder="City" required="">
-                                    </div>
-                                    <div class="field">
-                                        <label for="state">Parish / State</label>
-                                        <input id="state" name="state" type="text" placeholder="Parish / State">
-                                    </div>
-
-                                    <div class="field">
-                                        <label for="trn">TRN</label>
-                                        <input id="trn" name="trn" type="text" placeholder="Tax Registration Number" required="" maxlength="30">
-                                    </div>
-                                    <div class="field">
-                                        <label for="zip">Postal / Zip Code</label>
-                                        <input id="zip" name="zip" type="text" placeholder="Postal code">
-                                    </div>
-                                </div>
-
-                                <div class="form-section-title"><i class="fa-solid fa-laptop-house"></i> Learning Approach</div>
-                                <p id="approachHint" style="color:rgba(255,255,255,0.6);line-height:1.65;margin-bottom:12px;font-size:0.9rem;">
-                                    Online or face-to-face study is available for Braiding and Loctician only. All other courses follow the standard scheduled class format.
-                                </p>
-                                <div class="radio-grid">
-                                    <label class="radio-card"><input type="radio" name="approach" value="Face to Face"> Face to Face</label>
-                                    <label class="radio-card"><input type="radio" name="approach" value="Online"> Online</label>
-                                </div>
-
-                                <div class="form-section-title"><i class="fa-solid fa-book-open-reader"></i> Class Selection</div>
-                                <div class="form-grid">
-                                    <div class="field full">
-                                        <label for="courseSelect">Select ONE class to enroll in for 2026</label>
-                                        <select id="courseSelect" name="courseSelect" required=""></select>
-                                    </div>
-                                    <div class="field full" id="kitOptionContainer" style="display:none; margin-top: -4px;"><label class="terms-check"><input type="checkbox" id="kitOption" name="kitOption" value="Yes"><span id="kitOptionText">Include training kit</span></label></div>
-                                    <div class="field full">
-                                        <label>Select the class time that best suits you</label>
-                                        <div class="schedule-options" id="scheduleOptions"></div>
-                                    </div>
-                                    <div class="field full">
-                                        <label for="writtenTime">Confirm your selected class time</label>
-                                        <input id="writtenTime" name="writtenTime" type="text" placeholder="Selected class time will appear here" readonly="" required="">
-                                    </div>
-                                    <div class="field full">
-                                        <label for="notes">Additional Notes</label>
-                                        <textarea id="notes" name="notes" rows="4" placeholder="Questions, special requests, or anything the academy should know…"></textarea>
-                                    </div>
-                                </div>
-
-                                <div class="form-section-title"><i class="fa-solid fa-circle-check"></i> Terms &amp; Conditions</div>
-
-
-                                <button type="submit" class="btn btn-primary" style="width:100%;margin-top:22px;padding:16px;border-radius:18px;">
-                                    <i class="fa-solid fa-envelope"></i> Submit Registration
-                                </button>
-                                <p class="form-helper">Submitting will send your registration details directly to the Academy. You will also automatically download a PDF copy of your registration.</p>
+                                    <div class="reg-nav"><button type="button" class="reg-back" data-reg-back>← Go back</button><button type="button" class="btn btn-primary" data-reg-next="Next: check your answers →">Next: check your answers →</button></div>
+                                </section>
+                                <section data-reg-step="5" hidden aria-labelledby="regTitle5">
+                                    <h4 id="regTitle5" tabindex="-1"><span data-bp-text="enroll-text-reg-step5-title">Is everything correct?</span></h4>
+                                    <p class="reg-help"><span data-bp-text="enroll-text-reg-step5-help">Read your answers. Tap “Change” to fix anything. Then tap the big button to send.</span></p>
+                                    <div id="regReview" class="reg-review"></div>
+                                    <div id="regMoney" class="reg-money"></div>
+                                    <div id="regConsent"></div>
+                                    <button type="submit" class="btn btn-primary reg-send">Send my registration</button>
+                                    <button type="button" class="reg-back" data-reg-back>← Go back</button>
+                                </section>
                             </div>
                         </form>
 
@@ -1188,7 +1233,7 @@
                                 </div>
                                 <div class="summary-row">
                                     <span><span data-bp-text="enroll-text-87">Course Fee</span></span>
-                                    <strong id="summaryPrice"><span data-bp-text="enroll-text-88">JMD $0</span></strong>
+                                    <strong id="summaryPrice"><span data-bp-text="enroll-text-88">Not selected</span></strong>
                                 </div>
                                 <div class="summary-row">
                                     <span><span data-bp-text="enroll-text-89">Registration Fee</span></span>
@@ -1199,9 +1244,8 @@
                                     <strong id="summaryTime"><span data-bp-text="enroll-text-92">Not selected</span></strong>
                                 </div>
 
-
-
-
+                                <p class="reg-summary-note"><span data-bp-text="enroll-text-reg-summary-note">Pay the registration fee first. The course fee is a separate payment.</span></p>
+                                <p class="reg-summary-note"><span data-bp-text="enroll-text-reg-summary-help">Stuck? Message us and we will help you register.</span></p>
                                 <a class="btn btn-primary" href="https://wa.me/18764580603" target="_blank" rel="noopener" style="width:100%;margin-top:18px;justify-content:center;" data-bp-link="enroll-link-104">
                                     <i class="fa-brands fa-whatsapp"></i><span data-bp-text="enroll-text-103">WhatsApp Beauty Plus</span></a>
                             </div>

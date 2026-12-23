@@ -1,10 +1,12 @@
 import { initStore } from "./storefront.js";
+import { initRegistration } from "./registration.js";
 import { db, esc, money, date, safeURL, checked, toast } from "./core.js";
 const $ = (s) => document.querySelector(s);
 let rows = [],
   settings = {},
   courses = [],
-  services = [];
+  services = [],
+  registration = null;
 const of = (kind) => rows.filter((r) => r.kind === kind);
 function image(url, alt = "") {
   return `<img src="${esc(safeURL(url, true))}" alt="${esc(alt)}" loading="lazy">`;
@@ -311,9 +313,7 @@ function courseCatalog() {
   $("#coursesGrid").onclick = (e) => {
     const b = e.target.closest("[data-course]");
     if (b) {
-      $("#courseSelect").value = b.dataset.course;
-      update();
-      $("#register").scrollIntoView({ behavior: "smooth" });
+      registration?.choose(b.dataset.course);
     }
   };
   const options =
@@ -326,34 +326,6 @@ function courseCatalog() {
       .join("");
   $("#courseSelect").innerHTML = options;
   $("#tCourseSelect").innerHTML = options;
-  function update() {
-    const c = courses.find((c) => c.id === $("#courseSelect").value);
-    $("#summaryCourse").textContent = c?.title || "Not selected";
-    $("#writtenTime").value = c?.data.schedule || "";
-    $("#summaryTime").textContent = c?.data.schedule || "Not selected";
-    $("#kitOptionContainer").style.display = c?.data.kit_price
-      ? "block"
-      : "none";
-    $("#kitOptionText").textContent =
-      "Include training kit — " + money(c?.data.kit_price);
-    $("#summaryPrice").textContent = money(
-      c?.data.kit_price && $("#kitOption").checked
-        ? c.data.kit_price
-        : c?.data.price,
-    );
-    document.querySelectorAll('[name="approach"]').forEach((x) => {
-      x.disabled = !c?.data.flexible;
-      x.required = !!c?.data.flexible;
-    });
-    $("#approachHint").textContent = c?.data.flexible
-      ? "Choose online or face-to-face study."
-      : "This course follows the listed class schedule.";
-  }
-  $("#courseSelect").onchange = () => {
-    $("#kitOption").checked = false;
-    update();
-  };
-  $("#kitOption").onchange = update;
   let tuitionDocument = null;
   function tuition() {
     const c = courses.find((c) => c.id === $("#tCourseSelect").value);
@@ -425,20 +397,55 @@ function courseCatalog() {
     loadEnrollmentInvoice();
   }
   render();
-  update();
 }
 function paymentFields(form) {
   const enabled = (settings.payments || []).filter((p) => p.enabled);
   const box = document.createElement("div");
   box.className = "bp-payment-fields";
   box.innerHTML = `<label>How would you like to pay?<select name="bp_payment" required><option value="">Choose payment method</option>${enabled.map((p) => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join("")}</select></label><p class="bp-payment-help">Select a method to see the instructions.</p><label>Payment reference (if already sent)<input name="bp_reference" maxlength="200" placeholder="Optional — the team will check it"></label><label class="bp-consent"><input type="checkbox" required> I agree to be contacted about this request and accept the cancellation and privacy information below.</label><p class="bp-small">${esc(settings.cancellation_policy)} ${esc(settings.privacy_policy)}</p><label class="bp-trap" aria-hidden="true">Leave empty<input name="bp_website" tabindex="-1" autocomplete="off"></label>`;
+  if (form.id === "registrationForm") {
+    // Large tap targets with the plain-language choice, in place of a menu.
+    box.querySelector("label").outerHTML =
+      `<div class="radio-grid reg-pay" role="radiogroup" aria-label="How would you like to pay?">${enabled.map((p) => `<label class="radio-card"><input type="radio" name="bp_payment" value="${esc(p.id)}" data-label="${esc(p.label)}" data-missing="Please pick how you will pay." required> ${esc(p.label)}</label>`).join("")}</div>`;
+    box.querySelector(".bp-payment-help").textContent = "";
+    box.querySelector('[name="bp_reference"]').parentElement.firstChild.textContent =
+      "Already paid? Type the payment reference here (you can skip this)";
+    box.querySelector('[name="bp_reference"]').placeholder = "";
+    box.querySelector(".bp-consent input").dataset.missing =
+      "Please tick this box to continue.";
+  }
   form.querySelector('button[type="submit"]')?.before(box);
-  box.querySelector("select").onchange = (e) => {
+  (box.querySelector("select") || box.querySelector(".reg-pay")).onchange = (e) => {
     const p = enabled.find((x) => x.id === e.target.value);
     box.querySelector(".bp-payment-help").textContent =
       p?.instructions ||
       "Secure payment instructions will be shown after you submit. Payment is checked by the salon.";
   };
+}
+function enrollmentNextSteps(d, record, p) {
+  const pay =
+    p?.provider === "bank"
+      ? "Use these bank details:"
+      : p?.provider === "cash"
+        ? "Pay in person at the salon:"
+        : "Use the payment button below.";
+  const intro = d.querySelectorAll(":scope > p, :scope > h2");
+  const message = encodeURIComponent(
+    `Hello, I registered for ${record.data.item}. My reference is ${record.id}. Name: ${record.name}`,
+  );
+  intro.forEach((el) => el.remove());
+  d.querySelector(".bp-close").insertAdjacentHTML(
+    "afterend",
+    `<p class="bp-kicker">REGISTRATION RECEIVED</p><h2>We got it, ${esc(record.name.split(" ")[0])}. Now do these 3 things.</h2><ol class="reg-next"><li><h3>Save your reference</h3><p>Take a screenshot of this number:</p><code>${esc(record.id)}</code></li><li><h3>Pay ${money(record.amount)}</h3><p>This is your registration fee. ${pay}</p>${p?.instructions ? `<p class="reg-pay-box">${esc(p.instructions)}</p>` : ""}<div data-pay-slot></div></li><li><h3>Message us on WhatsApp</h3><p>Send your reference and your payment receipt. The team checks your payment and confirms your place.</p></li></ol>`,
+  );
+  // Keep the payment action beside the payment step, and the invoice at the end.
+  d.querySelector("[data-pay-slot]").replaceWith(
+    d.querySelector("#bp-payment-action"),
+  );
+  const whatsapp = d.querySelector(":scope > .bp-button");
+  whatsapp.textContent = "Message us on WhatsApp";
+  whatsapp.href = `https://wa.me/${settings.whatsapp}?text=${message}`;
+  d.querySelector(".reg-next li:last-child").append(whatsapp);
 }
 async function submit(form, record) {
   const button = form.querySelector('[type="submit"]'),
@@ -494,14 +501,22 @@ async function submit(form, record) {
     const d = document.createElement("dialog");
     d.className = "bp-dialog";
     d.innerHTML = `<button class="bp-close" aria-label="Close confirmation">×</button><p class="bp-kicker">REQUEST RECEIVED</p><h2>Thank you, ${esc(record.name.split(" ")[0])}.</h2><p>Your reference is <strong>${esc(id)}</strong>. Keep this for payment and follow-up.</p><p>${record.kind === "event" ? (waitlisted ? "You are on the waitlist. Please wait for the team to offer a place before paying." : "Your registration is saved. The team will confirm your place.") : "The team will review your request and confirm availability."}</p><p>${esc(waitlisted ? "No payment is requested while you are on the waitlist." : p?.instructions || (Number(record.amount) === 0 ? "No payment is required for this request." : "Contact the salon to complete payment."))}</p><p><strong>${waitlisted ? "Waitlisted — please wait before paying." : Number(record.amount) === 0 ? "No payment required." : "Amount requested: " + money(record.amount) + " • awaiting verification."}</strong> A request or payment link is not proof of payment.</p><div id="bp-payment-action"></div><a class="bp-button" target="_blank" rel="noopener" href="https://wa.me/${esc(settings.whatsapp)}?text=${encodeURIComponent("Hello, my Beauty Plus request is " + id + ". Please confirm my place and payment instructions. Name: " + record.name)}">Contact Beauty Plus</a>`;
+    if (record.kind === "enrollment") enrollmentNextSteps(d, record, p);
     document.body.append(d);
     d.querySelector("button").onclick = () => d.close();
     d.addEventListener("close", () => d.remove());
     d.showModal();
-    d.querySelector("#bp-payment-action").insertAdjacentHTML(
-      "beforebegin",
-      `<a class="bp-button" href="/invoice.html?token=${receipt.access_token}" target="_blank" rel="noopener">View & download your invoice</a>`,
-    );
+    const invoiceLink = `<a class="bp-button" href="/invoice.html?token=${receipt.access_token}" target="_blank" rel="noopener">View & download your invoice</a>`;
+    if (record.kind === "enrollment")
+      d.insertAdjacentHTML(
+        "beforeend",
+        `<p>Keep your invoice too. You need it later to pay your course fee.</p>${invoiceLink}`,
+      );
+    else
+      d.querySelector("#bp-payment-action").insertAdjacentHTML(
+        "beforebegin",
+        invoiceLink,
+      );
     const action = d.querySelector("#bp-payment-action");
     if (url && safeURL(url)) {
       action.innerHTML = `<a class="bp-button" href="${esc(safeURL(url))}" target="_blank" rel="noopener">Open secure ${esc(p.label)} payment page ↗</a><p>Check the amount and use your reference. The salon verifies payment.</p>`;
@@ -569,13 +584,16 @@ function wireForms() {
     const f = document.getElementById(id);
     if (!f) continue;
     paymentFields(f);
-    f.querySelector('button[type="submit"]').textContent =
-      kind === "tuition"
-        ? "Save payment request"
-        : "Send " +
-          (kind === "booking" ? "booking request" : "enrollment request");
+    if (kind === "enrollment")
+      registration = initRegistration({ courses, settings });
+    f.querySelector('button[type="submit"]').textContent = {
+      tuition: "Save payment request",
+      booking: "Send booking request",
+      enrollment: "Send my registration",
+    }[kind];
     f.onsubmit = (e) => {
       e.preventDefault();
+      if (kind === "enrollment" && !registration.ready()) return;
       const d = Object.fromEntries(new FormData(f));
       let record;
       if (kind === "booking") {
@@ -628,7 +646,10 @@ function wireForms() {
                     /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
                   )?.[0] || ""
                 : "",
-            schedule: c.data.schedule,
+            schedule:
+              kind === "enrollment"
+                ? registration.schedule()
+                : c.data.schedule,
             kit: kind === "tuition" ? !!d.tKitOption : !!d.kitOption,
             approach: d.approach || "Scheduled class",
             notes: d.notes || "",
@@ -787,7 +808,7 @@ async function boot() {
     window.dispatchEvent(new Event("bp-ready"));
   } catch (e) {
     console.error("Website content unavailable", e);
-    document.querySelectorAll('form button[type="submit"]').forEach((b) => {
+    document.querySelectorAll('form button[type="submit"], [data-reg-next]').forEach((b) => {
       b.disabled = true;
       b.textContent = "Temporarily unavailable — please contact the salon";
     });

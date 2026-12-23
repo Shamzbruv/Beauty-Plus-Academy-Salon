@@ -31,6 +31,8 @@ Stock, prices, taxes, delivery fees, discounts, invoices, and payments are calcu
 
 Customers and staff book from live availability. The server checks Jamaica opening hours, closures, service duration, salon capacity, and assigned employee conflicts. Every booking gets an invoice for its full service price, with the deposit requested separately. Confirming a booking and verifying its payment are separate actions. Quotes for variable-price services need owner follow-up.
 
+The academy registration form shows one step at a time: course, student, address and TRN, payment choice, then a review before sending. When a course's **Class days and times** offers a choice, write the times with "or" (for example `Mondays • 9am–12pm or 5pm–8pm`) and students are asked to pick one. The chosen time is saved as the request's schedule. Edit the step wording in **Website pages → Academy**.
+
 Course enrollment creates an invoice for the chosen course/kit plus registration. Students open **Make a tuition payment** on their private enrollment invoice to continue against the same balance. The tuition form also accepts that invoice link/code; knowing a student's email alone cannot expose the invoice. Each payment is verified against the original invoice rather than counted as a second course sale.
 
 **Invoices & payments** supports printing, local PDF downloads, verified partial payments, and owner refunds. A customer's receipt/reference or return from a payment page never marks an invoice paid. Verify the transaction in your bank/provider first. Payment records are append-only; corrections are made through refunds, not by changing a paid flag.
