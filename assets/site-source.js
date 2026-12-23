@@ -1,4 +1,5 @@
 import { initStore } from "./storefront.js";
+import { offeredFor } from "./payment-uses.js";
 import { initRegistration } from "./registration.js";
 import { db, esc, money, date, safeURL, checked, toast } from "./core.js";
 const $ = (s) => document.querySelector(s);
@@ -7,6 +8,10 @@ let rows = [],
   courses = [],
   services = [],
   registration = null;
+const onRegisterPage = /\/register(\.html)?$/.test(location.pathname);
+// Old links and bookmarks pointed at the form when it was part of the academy page.
+if (/\/enroll(\.html)?$/.test(location.pathname) && location.hash === "#register")
+  location.replace("register.html");
 const of = (kind) => rows.filter((r) => r.kind === kind);
 function image(url, alt = "") {
   return `<img src="${esc(safeURL(url, true))}" alt="${esc(alt)}" loading="lazy">`;
@@ -55,7 +60,14 @@ function applyPages() {
       el.hidden = !d.value;
       if (d.value) el.src = safeURL(d.value, true);
       el.alt = d.alt || "";
-    } else el.href = safeURL(d.value) || "#";
+    } else {
+      const link = safeURL(d.value) || "#";
+      el.href = /#register$/.test(link)
+        ? onRegisterPage
+          ? "#register"
+          : "register.html"
+        : link;
+    }
   }
   document
     .querySelectorAll('a[href^="https://wa.me/18764580603"]')
@@ -278,7 +290,19 @@ function serviceCatalog() {
   }).format(new Date());
   render();
 }
+function courseOptions() {
+  return (
+    '<option value="">Choose a course</option>' +
+    courses
+      .map(
+        (c) =>
+          `<option value="${c.id}">${esc(c.title)} — ${money(c.data.price)}</option>`,
+      )
+      .join("")
+  );
+}
 function courseCatalog() {
+  if ($("#courseSelect")) $("#courseSelect").innerHTML = courseOptions();
   if (!$("#coursesGrid")) return;
   let filter = "all";
   const render = () => {
@@ -287,7 +311,7 @@ function courseCatalog() {
         .filter((c) => filter === "all" || c.data.category === filter)
         .map(
           (c) =>
-            `<article class="course-card"><div class="course-card-top"><div class="course-cat-icon">✦</div><div class="course-price-badge"><strong>${money(c.data.price)}</strong></div></div><div class="course-card-body"><h3>${esc(c.title)}</h3><p>${esc(c.data.description)}</p><div class="course-tags"><span>${esc(c.data.start)}</span><span>${esc(c.data.schedule)}</span></div><button type="button" class="course-enroll-btn" data-course="${c.id}">Choose this course →</button></div></article>`,
+            `<article class="course-card"><div class="course-card-top"><div class="course-cat-icon">✦</div><div class="course-price-badge"><strong>${money(c.data.price)}</strong></div></div><div class="course-card-body"><h3>${esc(c.title)}</h3><p>${esc(c.data.description)}</p><div class="course-tags"><span>${esc(c.data.start)}</span><span>${esc(c.data.schedule)}</span></div><a class="course-enroll-btn" data-course="${esc(c.id)}" href="register.html?course=${encodeURIComponent(c.id)}">Choose this course →</a></div></article>`,
         )
         .join("") || "<p>No courses available in this category.</p>";
   };
@@ -310,22 +334,7 @@ function courseCatalog() {
       render();
     }
   };
-  $("#coursesGrid").onclick = (e) => {
-    const b = e.target.closest("[data-course]");
-    if (b) {
-      registration?.choose(b.dataset.course);
-    }
-  };
-  const options =
-    '<option value="">Choose a course</option>' +
-    courses
-      .map(
-        (c) =>
-          `<option value="${c.id}">${esc(c.title)} — ${money(c.data.price)}</option>`,
-      )
-      .join("");
-  $("#courseSelect").innerHTML = options;
-  $("#tCourseSelect").innerHTML = options;
+  $("#tCourseSelect").innerHTML = courseOptions();
   let tuitionDocument = null;
   function tuition() {
     const c = courses.find((c) => c.id === $("#tCourseSelect").value);
@@ -415,8 +424,8 @@ function payChoices(enabled) {
     })
     .join("");
 }
-function paymentFields(form) {
-  const enabled = (settings.payments || []).filter((p) => p.enabled);
+function paymentFields(form, use) {
+  const enabled = (settings.payments || []).filter((p) => offeredFor(p, use));
   const box = document.createElement("div");
   box.className = "bp-payment-fields";
   box.innerHTML = `<label>How would you like to pay?<select name="bp_payment" required><option value="">Choose payment method</option>${enabled.map((p) => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join("")}</select></label><p class="bp-payment-help">Select a method to see the instructions.</p><label>Payment reference (if already sent)<input name="bp_reference" maxlength="200" placeholder="Optional — the team will check it"></label><label class="bp-consent"><input type="checkbox" required> I agree to be contacted about this request and accept the cancellation and privacy information below.</label><p class="bp-small">${esc(settings.cancellation_policy)} ${esc(settings.privacy_policy)}</p><label class="bp-trap" aria-hidden="true">Leave empty<input name="bp_website" tabindex="-1" autocomplete="off"></label>`;
@@ -432,6 +441,9 @@ function paymentFields(form) {
       "Please tick this box to continue.";
   }
   form.querySelector('button[type="submit"]')?.before(box);
+  if (!enabled.length)
+    box.querySelector(".bp-payment-help").textContent =
+      `Payment choices are being updated. Please call or WhatsApp ${settings.phone} and we will help you.`;
   (box.querySelector("select") || box.querySelector(".reg-pay")).onchange = (e) => {
     const p = enabled.find((x) => x.id === e.target.value);
     box.querySelector(".bp-payment-help").textContent =
@@ -600,9 +612,13 @@ function wireForms() {
   ]) {
     const f = document.getElementById(id);
     if (!f) continue;
-    paymentFields(f);
+    paymentFields(f, kind === "booking" ? "appointments" : "registration");
     if (kind === "enrollment")
-      registration = initRegistration({ courses, settings });
+      registration = initRegistration({
+        courses,
+        settings,
+        selected: new URLSearchParams(location.search).get("course"),
+      });
     f.querySelector('button[type="submit"]').textContent = {
       tuition: "Save payment request",
       booking: "Send booking request",
@@ -694,7 +710,7 @@ function eventSignup(r) {
   modal.innerHTML = `<button class="bp-close" aria-label="Close registration">×</button><p class="bp-kicker">EVENT REGISTRATION</p><h2>${esc(r.title)}</h2><p>${esc(d.form_intro || "Reserve your place below.")}</p><form id="bp-event-form"><label>Full name<input name="name" required minlength="2" maxlength="200" autocomplete="name"></label><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Phone / WhatsApp<input name="phone" required maxlength="60" autocomplete="tel"></label>${(d.fields || []).map((f) => `<label>${esc(f.label)} ${f.required ? "*" : ""}${f.type === "select" ? `<select name="field_${esc(f.id)}" ${f.required ? "required" : ""}><option value="">Choose an option</option>${(f.options || []).map((o) => `<option>${esc(o)}</option>`).join("")}</select>` : f.type === "textarea" ? `<textarea name="field_${esc(f.id)}" maxlength="3000" ${f.required ? "required" : ""}></textarea>` : `<input name="field_${esc(f.id)}" type="${["email", "tel", "date", "number", "checkbox"].includes(f.type) ? f.type : "text"}" value="${f.type === "checkbox" ? "true" : ""}" ${f.required ? "required" : ""} ${f.type === "checkbox" ? "" : 'maxlength="3000"'}>`}</label>`).join("")}<button type="submit" class="bp-button">Send registration${d.price ? " • " + money(d.price) : ""}</button></form>`;
   document.body.append(modal);
   const form = modal.querySelector("form");
-  if (d.price > 0) paymentFields(form);
+  if (d.price > 0) paymentFields(form, "registration");
   else {
     form.querySelector('button[type="submit"]').before(
       Object.assign(document.createElement("p"), {
@@ -817,11 +833,20 @@ async function boot() {
       settings,
       shop: rows.find((r) => r.id === "shop-settings")?.data || {},
     });
-    events();
+    if (!onRegisterPage) events();
     extras();
     applyPages();
-    promotions();
-    setInterval(promotions, 60000);
+    if (onRegisterPage && settings.hidden_sections?.includes("register"))
+      section(
+        "registration-closed",
+        "Online registration is closed right now.",
+        `<p>Please call or WhatsApp ${esc(settings.phone)} for help.</p>`,
+      );
+    // Offers would cover the form while someone is filling it in.
+    if (!onRegisterPage) {
+      promotions();
+      setInterval(promotions, 60000);
+    }
     window.dispatchEvent(new Event("bp-ready"));
   } catch (e) {
     console.error("Website content unavailable", e);

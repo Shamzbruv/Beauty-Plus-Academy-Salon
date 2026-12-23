@@ -945,9 +945,6 @@
   }
 }
 /* Guided academy registration */
-.sticky-cta.reg-away {
-  visibility: hidden;
-}
 .reg-ready {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1362,4 +1359,33 @@
   font-size: 0.95rem;
   font-weight: 400;
   color: #55617a;
+}
+.reg-page {
+  padding-top: 36px !important;
+}
+.reg-courses-link {
+  display: inline-block;
+  padding: 12px 0;
+  margin-bottom: 14px;
+  color: #f5d47a;
+  font-weight: 700;
+}
+a.course-enroll-btn {
+  text-decoration: none;
+}
+.reg-page .section-kicker {
+  display: none;
+}
+.reg-page .section-heading {
+  margin-bottom: 22px;
+}
+.reg-page .section-heading h2 {
+  font-size: clamp(1.7rem, 4vw, 2.5rem);
+}
+.reg-page .reg-ready {
+  padding: 16px 22px;
+  margin-bottom: 20px;
+}
+.reg-page .reg-ready li {
+  padding-block: 2px;
 }

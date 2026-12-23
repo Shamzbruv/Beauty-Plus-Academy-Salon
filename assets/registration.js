@@ -20,7 +20,7 @@ export function chosenSchedule(schedule = "", time = "") {
   return days ? `${days} • ${time}` : time;
 }
 
-export function initRegistration({ courses, settings }) {
+export function initRegistration({ courses, settings, selected }) {
   const form = $("#registrationForm");
   if (!form) return;
   const steps = [...form.querySelectorAll("[data-reg-step]")];
@@ -255,23 +255,13 @@ export function initRegistration({ courses, settings }) {
     for (let i = 0; i < step; i++) if (validate(i)) return show(i, { remember: false });
     show(step, { remember: false });
   });
-  // The floating shortcuts would sit on top of the answers and buttons.
-  const shortcuts = $(".sticky-cta");
-  if (shortcuts)
-    new IntersectionObserver(([entry]) =>
-      shortcuts.classList.toggle("reg-away", entry.isIntersecting),
-    ).observe(form);
   history.replaceState({ ...history.state, regStep: 0 }, "");
+  // Arriving from "Choose this course" keeps that choice.
+  if (courses.some((c) => c.id === selected)) $("#courseSelect").value = selected;
   courseChanged();
   show(0, { remember: false, move: false });
 
   return {
-    choose(id) {
-      $("#courseSelect").value = id;
-      courseChanged();
-      if (current !== 0) show(0);
-      $("#register").scrollIntoView({ behavior: "smooth" });
-    },
     // True when everything is answered; otherwise opens the first problem.
     ready() {
       for (let i = 0; i < steps.length; i++) {

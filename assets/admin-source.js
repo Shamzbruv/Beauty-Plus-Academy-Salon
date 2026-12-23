@@ -1,3 +1,4 @@
+import { PAYMENT_USES, offeredFor } from "./payment-uses.js";
 import { studio, command as studioCommand } from "./studio.js";
 import {
   db,
@@ -156,7 +157,8 @@ const helps = {
     "FAQs appear on the website as expandable questions and answers. Use them for preparation, location, policies, and common questions.",
   ],
   payments: [
-    "Turn on the payment methods you want customers to use. Edit bank instructions and secure hosted payment links.",
+    "Turn a payment method on, then tick where customers can use it: Registration (courses, tuition, and events) or Appointments (salon bookings). The box at the top shows what customers will see. Press Save when you are done.",
+    "The online store offers every method that is turned on. Edit bank instructions and secure hosted payment links.",
     "WiPay can open its hosted checkout using your account number. Fygaro and NCB use the payment links you create with those providers. You must complete merchant approval with each provider.",
     "For fixed-price provider links, create a separate link for the correct item and amount, then paste it into that service, course, or event. A general link should support a customer-entered amount.",
     "Payments remain Pending until you verify them in your bank or provider dashboard and mark them Paid. No card details or secret API keys are stored here.",
@@ -621,18 +623,35 @@ const providers = {
     url: "",
   },
 };
+function paymentSummary(methods) {
+  return Object.entries(PAYMENT_USES)
+    .map(([use, name]) => {
+      const list = methods.filter((p) => offeredFor(p, use));
+      return `<div class="${list.length ? "" : "payment-none"}"><h4>${name}</h4><p>${list.length ? list.map((p) => esc(p.label)).join("<br>") : "Nothing chosen. Customers need at least one."}</p></div>`;
+    })
+    .join("");
+}
+function readPaymentUse(p, i) {
+  const el = document.querySelector(`[data-payment-index="${i}"]`);
+  return {
+    ...p,
+    enabled: el.querySelector("[name=enabled]").checked,
+    label: el.querySelector("[name=label]").value.trim(),
+    uses: [...el.querySelectorAll("[name=use]:checked")].map((x) => x.value),
+  };
+}
 function payments() {
   return (
     top(
       "Make getting paid feel simple.",
       action("Save payment methods", "save-payments", "primary"),
     ) +
-    `<div class="notice">Only enable methods your business is ready to accept. Provider account approval and fees are handled by each provider. Customer card details stay on the provider’s hosted page. Payments are verified manually in this studio.</div><form id="payments-form">${(
+    `<div class="notice">Only enable methods your business is ready to accept. Provider account approval and fees are handled by each provider. Customer card details stay on the provider’s hosted page. Payments are verified manually in this studio.</div><section class="panel payment-summary"><h3>What customers can choose</h3><div id="payment-summary">${paymentSummary(config().payments || [])}</div></section><form id="payments-form">${(
       config().payments || []
     )
       .map((p, i) => {
         const guide = providers[p.provider] || providers.bank;
-        return `<section class="panel payment-card" data-payment-index="${i}"><div class="panel-header"><div class="payment-heading"><span class="payment-logo">${guide.initial}</span><div><h3>${guide.name}</h3><small>${guide.intro}</small></div></div><label class="field check"><input name="enabled" type="checkbox" ${p.enabled ? "checked" : ""}>Enabled</label></div><div class="form-grid"><label class="field">Label customers see<input name="label" value="${esc(p.label)}" required maxlength="100"></label><label class="field">Payment link (HTTPS, optional)<input name="url" type="url" placeholder="https://…" value="${esc(p.url)}"></label>${p.provider === "wipay" ? `<label class="field">WiPay Jamaica account number<input name="account_number" value="${esc(p.account_number || "")}" inputmode="numeric"></label><label class="field">Transaction fees<select name="fee_structure"><option value="customer_pay" ${p.fee_structure === "customer_pay" ? "selected" : ""}>Customer pays provider fee</option><option value="merchant_absorb" ${p.fee_structure === "merchant_absorb" ? "selected" : ""}>Business absorbs provider fee</option></select></label>` : ""}<label class="field full">Customer instructions<textarea name="instructions" placeholder="Explain the steps, bank details, and payment reference to use.">${esc(p.instructions)}</textarea></label></div><details class="guide" style="margin-top:20px"><summary>How to set up ${guide.name}</summary><ol>${guide.steps.map((s) => `<li>${s}</li>`).join("")}</ol>${guide.url ? `<a href="${guide.url}" target="_blank" rel="noopener">Official setup information ↗</a>` : ""}</details></section>`;
+        return `<section class="panel payment-card" data-payment-index="${i}"><div class="panel-header"><div class="payment-heading"><span class="payment-logo">${guide.initial}</span><div><h3>${guide.name}</h3><small>${guide.intro}</small></div></div><label class="field check"><input name="enabled" type="checkbox" ${p.enabled ? "checked" : ""}>Turned on</label></div><fieldset class="payment-uses" ${p.enabled ? "" : "disabled"}><legend>Customers can use this for:</legend><label><input type="checkbox" name="use" value="registration" ${!p.uses || p.uses.includes("registration") ? "checked" : ""}><span>Registration<small>Courses, tuition and events</small></span></label><label><input type="checkbox" name="use" value="appointments" ${!p.uses || p.uses.includes("appointments") ? "checked" : ""}><span>Appointments<small>Salon bookings</small></span></label></fieldset><div class="form-grid"><label class="field">Label customers see<input name="label" value="${esc(p.label)}" required maxlength="100"></label><label class="field">Payment link (HTTPS, optional)<input name="url" type="url" placeholder="https://…" value="${esc(p.url)}"></label>${p.provider === "wipay" ? `<label class="field">WiPay Jamaica account number<input name="account_number" value="${esc(p.account_number || "")}" inputmode="numeric"></label><label class="field">Transaction fees<select name="fee_structure"><option value="customer_pay" ${p.fee_structure === "customer_pay" ? "selected" : ""}>Customer pays provider fee</option><option value="merchant_absorb" ${p.fee_structure === "merchant_absorb" ? "selected" : ""}>Business absorbs provider fee</option></select></label>` : ""}<label class="field full">Customer instructions<textarea name="instructions" placeholder="Explain the steps, bank details, and payment reference to use.">${esc(p.instructions)}</textarea></label></div><details class="guide" style="margin-top:20px"><summary>How to set up ${guide.name}</summary><ol>${guide.steps.map((s) => `<li>${s}</li>`).join("")}</ol>${guide.url ? `<a href="${guide.url}" target="_blank" rel="noopener">Official setup information ↗</a>` : ""}</details></section>`;
       })
       .join(
         "",
@@ -976,13 +995,20 @@ async function saveConfig(data) {
   toast("Saved. Your website is updated.");
   render();
 }
+document.addEventListener("input", (e) => {
+  const card = e.target.closest("#payments-form .payment-card");
+  if (!card || !["enabled", "use", "label"].includes(e.target.name)) return;
+  card.querySelector(".payment-uses").disabled =
+    !card.querySelector("[name=enabled]").checked;
+  $("#payment-summary").innerHTML = paymentSummary(
+    config().payments.map(readPaymentUse),
+  );
+});
 async function savePayments() {
   const next = (config().payments || []).map((p, i) => {
     const el = document.querySelector(`[data-payment-index="${i}"]`);
     return {
-      ...p,
-      enabled: el.querySelector("[name=enabled]").checked,
-      label: el.querySelector("[name=label]").value.trim(),
+      ...readPaymentUse(p, i),
       url: el.querySelector("[name=url]").value.trim(),
       instructions: el.querySelector("[name=instructions]").value.trim(),
       ...(p.provider === "wipay"
@@ -1012,6 +1038,11 @@ async function savePayments() {
     )
       throw new Error("Add your WiPay account number or payment link.");
   }
+  for (const [use, name] of Object.entries(PAYMENT_USES))
+    if (!next.some((p) => offeredFor(p, use)))
+      throw new Error(
+        `Choose at least one payment method for ${name}, or customers cannot finish.`,
+      );
   await saveConfig({ ...config(), payments: next });
 }
 function requestDetail(id) {

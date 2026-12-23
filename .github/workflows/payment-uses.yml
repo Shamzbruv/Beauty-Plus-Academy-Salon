@@ -1,0 +1,28 @@
+# One-off: tests, then applies, a single reviewed migration. Removed after it has run.
+name: Apply payment uses
+on:
+  push:
+    branches: [claude/nice-carson-dqrd86]
+    paths: [.github/workflows/payment-uses.yml]
+permissions:
+  contents: read
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          SUPABASE_TOKEN: ${{ secrets.SUPABASE_TOKEN }}
+        run: |
+          run() {
+            jq -n --rawfile query "$1" '{query: $query}' > body.json
+            curl --silent --show-error --fail-with-body \
+              -H "Authorization: Bearer $SUPABASE_TOKEN" -H "Content-Type: application/json" \
+              --data @body.json https://api.supabase.com/v1/projects/pbazdphnjvnygegmeujv/database/query
+          }
+          m=supabase/migrations/20261223150000_payment_method_uses.sql
+          # Rehearse the migration and its test together; the test rolls everything back.
+          { echo 'begin;'; cat "$m"; sed '/^begin;$/d' tests/payment-uses.sql; } > rehearsal.sql
+          run rehearsal.sql
+          run "$m"

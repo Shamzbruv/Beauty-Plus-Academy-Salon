@@ -446,6 +446,28 @@ test("owner studio and public forms work on desktop and mobile with isolated API
     await page
       .locator('[data-payment-index="1"] [name=instructions]')
       .fill("Use your request reference when transferring.");
+    const use = (i, v) =>
+      page.locator(`[data-payment-index="${i}"] [name=use][value=${v}]`);
+    const methods = rows.find((r) => r.id === "site-settings").data.payments;
+    const wipay = methods.findIndex((p) => p.id === "wipay");
+    const cash = methods.findIndex((p) => p.id === "cash");
+    for (const i of methods.keys())
+      if (methods[i].enabled) await use(i, "appointments").uncheck();
+    assert.match(
+      await page.locator("#payment-summary").textContent(),
+      /Nothing chosen/,
+    );
+    await page
+      .getByRole("button", { name: "Save payment methods", exact: true })
+      .click();
+    await page.waitForFunction(() =>
+      document.body.textContent.includes(
+        "at least one payment method for Appointments",
+      ),
+    );
+    await use(1, "appointments").check();
+    await use(cash, "appointments").check();
+    await use(wipay, "registration").uncheck();
     await page
       .getByRole("button", { name: "Save payment methods", exact: true })
       .click();
@@ -523,6 +545,13 @@ test("owner studio and public forms work on desktop and mobile with isolated API
     await page.locator("#bookingContactMethod").selectOption("Email");
     await page.locator("#bookingDate").fill("2027-03-01");
     await page.locator("#bookingTime").selectOption("10:00");
+    assert.deepEqual(
+      await page
+        .locator("#bookingForm [name=bp_payment] option")
+        .evaluateAll((els) => els.map((e) => e.value).filter(Boolean)),
+      ["bank", "cash"],
+      "Appointments offer only the methods the owner ticked",
+    );
     await page.locator("#bookingForm [name=bp_payment]").selectOption("bank");
     await page.locator("#bookingForm .bp-consent input").check();
     await page.locator("#bookingSubmitBtn").click();
@@ -537,10 +566,14 @@ test("owner studio and public forms work on desktop and mobile with isolated API
     await page.goto("http://localhost/enroll.html");
     await page.waitForSelector("#bp-business");
     assert.equal(await page.locator(".course-card").count(), 11);
-    await page.locator("#courseSelect").selectOption("course-1");
-    assert.match(await page.locator("#summaryPrice").textContent(), /65,000/);
     await page.locator("#tCourseSelect").selectOption("course-2");
     assert.equal(await page.locator("#tAmount").inputValue(), "75000");
+    assert.equal(await page.locator("#registrationForm").count(), 0);
+    await page.locator('.course-card [data-course="course-1"]').click();
+    await page.waitForURL("**/register.html?course=course-1");
+    await page.waitForSelector("#bp-business");
+    assert.equal(await page.locator("#courseSelect").inputValue(), "course-1");
+    assert.match(await page.locator("#summaryPrice").textContent(), /65,000/);
     const regNext = () =>
       page.locator("#registrationForm [data-reg-next]:visible").click();
     assert.equal(
@@ -589,7 +622,7 @@ test("owner studio and public forms work on desktop and mobile with isolated API
       await page
         .locator("#registrationForm [name=bp_payment]")
         .evaluateAll((els) => els.map((e) => e.value)),
-      ["cash", "bank", "wipay"],
+      ["cash", "bank"],
     );
     await page.locator("#registrationForm [name=bp_payment][value=bank]").check();
     await regNext();
@@ -615,6 +648,9 @@ test("owner studio and public forms work on desktop and mobile with isolated API
       /3 things/,
     );
     await page.locator(".bp-dialog[open] .bp-close").click();
+    await page.goto(
+      "http://localhost/enroll.html?invoice=60000000-0000-4000-8000-000000000003",
+    );
     await page.waitForFunction(() =>
       document
         .querySelector("#tuition-invoice-help")

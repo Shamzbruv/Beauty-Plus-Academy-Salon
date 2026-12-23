@@ -1872,3 +1872,66 @@ dialog::backdrop {
   margin-top: 12px;
   background: #fff;
 }
+.payment-summary {
+  margin-bottom: 18px;
+}
+#payment-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 14px;
+}
+#payment-summary > div {
+  padding: 14px 16px;
+  border: 1px solid #d5dcd2;
+  border-radius: 10px;
+  line-height: 1.7;
+}
+#payment-summary h4 {
+  margin: 0 0 4px;
+}
+#payment-summary p {
+  margin: 0;
+}
+#payment-summary > .payment-none {
+  border-color: #923f44;
+  color: #923f44;
+}
+.payment-uses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+}
+.payment-uses legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.payment-uses label {
+  display: flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  border: 1px solid #b9c3b6;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.payment-uses input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.payment-uses small {
+  display: block;
+}
+.payment-uses:disabled {
+  opacity: 0.5;
+}
+@media (max-width: 600px) {
+  #payment-summary {
+    grid-template-columns: 1fr;
+  }
+}

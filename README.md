@@ -31,7 +31,7 @@ Stock, prices, taxes, delivery fees, discounts, invoices, and payments are calcu
 
 Customers and staff book from live availability. The server checks Jamaica opening hours, closures, service duration, salon capacity, and assigned employee conflicts. Every booking gets an invoice for its full service price, with the deposit requested separately. Confirming a booking and verifying its payment are separate actions. Quotes for variable-price services need owner follow-up.
 
-The academy registration form shows one step at a time: course, student, address and TRN, payment choice, then a review before sending. When a course's **Class days and times** offers a choice, write the times with "or" (for example `Mondays • 9am–12pm or 5pm–8pm`) and students are asked to pick one. The chosen time is saved as the request's schedule. Edit the step wording in **Website pages → Academy**.
+The academy registration form is its own page, `/register.html`; **Choose this course** opens it with that course selected. It shows one step at a time: course, student, address and TRN, payment choice, then a review before sending. When a course's **Class days and times** offers a choice, write the times with "or" (for example `Mondays • 9am–12pm or 5pm–8pm`) and students are asked to pick one. The chosen time is saved as the request's schedule. Edit the step wording in **Website pages → Academy**.
 
 Course enrollment creates an invoice for the chosen course/kit plus registration. Students open **Make a tuition payment** on their private enrollment invoice to continue against the same balance. The tuition form also accepts that invoice link/code; knowing a student's email alone cannot expose the invoice. Each payment is verified against the original invoice rather than counted as a second course sale.
 
@@ -58,6 +58,7 @@ Supabase authentication emails (such as owner password recovery) use Supabase Au
 - **WiPay Jamaica:** the existing merchant account is retained. Update the account/fee setting or use a hosted payment link. Checkout opens the provider's payment page with the server-calculated amount.
 - **Fygaro and NCB Payment Buttons:** use approved merchant-hosted links. Item-specific links must be updated when the catalog price changes; general links must support the intended amount.
 - **Bank transfer:** verify the imported bank details before accepting transfers. Edit instructions in Payment methods.
+- **Where each method appears:** in Payment methods, tick **Registration** (courses, tuition, events) and/or **Appointments** (salon bookings) for each method. Each needs at least one. The online store offers every method that is turned on. The database rejects public requests using a method not offered there.
 - **Cash and other hosted links:** enable the available choices in Payment methods. Merchant approval and fees are handled by providers.
 
 Setup links and instructions are also in the dashboard. Provider return URLs are not trusted payment notifications. Promotions and optional promotion codes advertise offers; they do not automatically calculate website discounts. POS discounts require the owner's permission.
