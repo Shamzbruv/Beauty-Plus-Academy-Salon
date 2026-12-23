@@ -284,18 +284,31 @@ Deno.serve(async (req) => {
           customer_name: "Your customer",
           total: 6500,
           paid: 0,
-          source_kind: "booking",
+          source_kind: p.template === "course" ? "course" : "booking",
+          due_now: p.template === "course" ? 5000 : 0,
           created_at: new Date().toISOString(),
           status: "unpaid",
           items: [],
         },
         business: business?.data,
         branding: brand?.data,
-        request: {
-          date: "Your appointment date",
-          time: "10:00",
-          status: "Request received",
-        },
+        request:
+          p.template === "course"
+            ? {
+                kind: "enrollment",
+                status: "new",
+                reference: "Sample reference",
+                course: "Sample course",
+                schedule: "Mondays • 9am–12pm",
+                start: "Course start date",
+                payment_method: "bank",
+                bring: ["The items listed on the registration page"],
+              }
+            : {
+                date: "Your appointment date",
+                time: "10:00",
+                status: "Request received",
+              },
       };
       return json({
         html: emailHTML(doc, t, origin + "/"),

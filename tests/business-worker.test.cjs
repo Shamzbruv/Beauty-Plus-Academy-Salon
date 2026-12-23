@@ -245,6 +245,48 @@ test("business worker enforces roles, blocks missing setup, and retries a stable
           x.p.provider_id === "provider-fixture",
       ),
     );
+    job.id = "fixture-course";
+    job.snapshot = null;
+    Object.assign(document.invoice, {
+      source_kind: "course",
+      total: 80000,
+      paid: 0,
+      due_now: 5000,
+    });
+    document.business.payments = [
+      { id: "bank", provider: "bank", instructions: "Account number: FIXTURE" },
+    ];
+    document.request = {
+      kind: "enrollment",
+      status: "new",
+      reference: "fixture-reference",
+      course: "Fixture <b>course</b>",
+      schedule: "Mondays • 5pm–8pm",
+      start: "January 2030",
+      payment_method: "bank",
+      bring: ["Two passport-size photos"],
+    };
+    await invoke("process", {}, { "x-bp-worker-key": "fixture-worker" });
+    const course = messages.at(-1).body.html;
+    for (const expected of [
+      "Mondays • 5pm–8pm",
+      "January 2030",
+      "fixture-reference",
+      "Account number: FIXTURE",
+      "JMD 5,000.00",
+      "JMD 75,000.00",
+      "Two passport-size photos",
+    ])
+      assert(course.includes(expected), expected + " is in the course email");
+    assert(!course.includes("<b>course</b>"));
+    document.invoice.paid = 5000;
+    job.id = "fixture-receipt";
+    job.snapshot = null;
+    await invoke("process", {}, { "x-bp-worker-key": "fixture-worker" });
+    assert(
+      !messages.at(-1).body.html.includes("Account number: FIXTURE"),
+      "Payment steps disappear once a payment is recorded",
+    );
   } finally {
     global.fetch = originalFetch;
     delete global.__bpFixture;

@@ -26,13 +26,67 @@ export function publicHTTPS(url) {
     return "";
   }
 }
+// What a student needs after registering: their choices, how to pay, and what to bring.
+export function courseDetails(doc) {
+  const q = doc.request;
+  if (q?.kind !== "enrollment") return null;
+  const i = doc.invoice,
+    b = doc.business || {},
+    balance = Math.max(0, Number(i.total) - Number(i.paid)),
+    due = Math.min(balance, Number(i.due_now) || 0),
+    method = (b.payments || []).find((p) => p.id === q.payment_method),
+    reference = q.reference || "";
+  let how = "";
+  if (method?.provider === "cash")
+    how = `Bring cash to ${b.address || "the salon"}.`;
+  else if (method?.provider === "wipay")
+    how =
+      "Pay online with WiPay using your debit or credit card. If your card payment did not finish, message us on WhatsApp and we will help you.";
+  else if (method) how = method.instructions || method.label;
+  else how = "Message us on WhatsApp and we will tell you how to pay.";
+  const whatsapp = String(b.whatsapp || "").replace(/\D/g, "");
+  const open =
+    Number(i.paid) <= 0 &&
+    due > 0 &&
+    !["void", "refunded"].includes(i.status) &&
+    q.status !== "cancelled";
+  return {
+    facts: [
+      ["Course", q.course],
+      ["Class time", q.schedule],
+      ["Starts", q.start],
+      ["How you will study", q.approach === "Scheduled class" ? "" : q.approach],
+      ["Training kit", q.kit ? "Included" : ""],
+      ["Your reference", reference],
+    ].filter(([, v]) => v),
+    pay: open ? { amount: due, how, later: balance - due } : null,
+    bring: q.status === "cancelled" ? [] : (q.bring || []).filter(Boolean),
+    whatsapp: whatsapp
+      ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Hello, I registered for ${q.course || "a course"}. My reference is ${reference}. Name: ${i.customer_name}`)}`
+      : "",
+  };
+}
+const factRows = (facts) =>
+  facts
+    .map(
+      ([k, v]) =>
+        `<tr><td style="padding:9px 12px 9px 0;border-bottom:1px solid #e6e9f1;color:#5b6780;width:38%;vertical-align:top">${htmlEscape(k)}</td><td style="padding:9px 0;border-bottom:1px solid #e6e9f1;font-weight:bold;word-break:break-word">${htmlEscape(v)}</td></tr>`,
+    )
+    .join("");
+function courseHTML(doc) {
+  const c = courseDetails(doc);
+  if (!c) return "";
+  const head = (t) =>
+    `<h2 style="font:22px/1.3 Georgia,serif;color:#071a52;margin:28px 0 10px">${t}</h2>`;
+  return `${head("Your class")}<table role="presentation" style="width:100%;border-collapse:collapse;font-size:15px;line-height:1.5">${factRows(c.facts)}</table>${c.pay ? `${head("Pay " + jmd(c.pay.amount) + " now")}<div style="background:#fff6dc;border-left:4px solid #d6a83d;padding:16px 18px;font-size:15px;line-height:1.7"><p style="margin:0 0 8px">This is your registration fee. Use your reference when you pay.</p><p style="margin:0;white-space:pre-line">${htmlEscape(c.pay.how)}</p>${c.pay.later > 0 ? `<p style="margin:10px 0 0">Your course fee of <strong>${jmd(c.pay.later)}</strong> is paid separately.</p>` : ""}</div>` : ""}${c.bring.length ? `${head("What you need to register")}<ul style="margin:0;padding-left:20px;font-size:15px;line-height:1.8">${c.bring.map((x) => `<li>${htmlEscape(x)}</li>`).join("")}</ul>` : ""}`;
+}
 export function invoiceHTML(doc, print = false) {
   const i = doc.invoice,
     b = doc.business || {},
     s = doc.branding || {},
     accent = /^#[0-9a-f]{6}$/i.test(s.invoice_accent)
       ? s.invoice_accent
-      : "#183d3c",
+      : "#071a52",
     logo = publicHTTPS(s.invoice_logo),
     balance = ["void", "refunded"].includes(i.status)
       ? 0
@@ -53,7 +107,7 @@ export function invoiceHTML(doc, print = false) {
     )
     .join(
       "",
-    )}</div>${Number(i.due_now) > 0 && balance > 0 ? `<p style="padding:15px;background:#f3efdf"><strong>Requested now: ${jmd(Math.min(balance, i.due_now))}</strong><br>The outstanding balance includes any amount due after your deposit.</p>` : ""}${doc.order?.address ? `<p><strong>Delivery address</strong><br>${htmlEscape(doc.order.address)}</p>` : ""}<footer style="border-top:1px solid #e1e7e0;padding-top:20px;font-size:12px;color:#71817b"><p>${htmlEscape(s.invoice_footer || "Thank you for choosing Beauty Plus.")}</p>${i.source_kind === "store" && s.receipt_message ? `<p>${htmlEscape(s.receipt_message)}</p>` : ""}<p>${htmlEscape(b.cancellation_policy || "")}</p><p>Payments are confirmed by the salon. An unpaid invoice is not proof of payment.</p></footer></article>`;
+    )}</div>${Number(i.due_now) > 0 && balance > 0 ? `<p style="padding:15px;background:#f3efdf"><strong>Requested now: ${jmd(Math.min(balance, i.due_now))}</strong><br>${courseDetails(doc) ? "The rest is your course fee, paid separately." : "The outstanding balance includes any amount due after your deposit."}</p>` : ""}${courseHTML(doc)}${doc.order?.address ? `<p><strong>Delivery address</strong><br>${htmlEscape(doc.order.address)}</p>` : ""}<footer style="border-top:1px solid #e1e7e0;padding-top:20px;font-size:12px;color:#71817b"><p>${htmlEscape(s.invoice_footer || "Thank you for choosing Beauty Plus.")}</p>${i.source_kind === "store" && s.receipt_message ? `<p>${htmlEscape(s.receipt_message)}</p>` : ""}<p>${htmlEscape(b.cancellation_policy || "")}</p><p>Payments are confirmed by the salon. An unpaid invoice is not proof of payment.</p></footer></article>`;
 }
 export function fillTemplate(text, doc) {
   const i = doc.invoice,
@@ -78,9 +132,10 @@ export function emailHTML(doc, t, invoiceURL) {
   const b = doc.business || {},
     s = doc.branding || {},
     i = doc.invoice,
+    course = courseDetails(doc),
     accent = /^#[0-9a-f]{6}$/i.test(s.email_accent)
       ? s.email_accent
-      : "#183d3c",
+      : "#071a52",
     logo = publicHTTPS(s.email_logo || s.invoice_logo);
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:28px 12px;background:#f5f5ef;color:#203a3f;font-family:Arial,sans-serif"><table role="presentation" style="max-width:620px;width:100%;margin:auto;border-collapse:collapse;background:white;border-radius:14px;overflow:hidden"><tr><td style="background:${accent};padding:36px;color:white">${logo ? `<img src="${htmlEscape(logo)}" alt="${htmlEscape(b.name)}" style="max-width:160px;max-height:75px;object-fit:contain;background:white;border-radius:7px;padding:8px">` : ""}<p style="font-size:10px;letter-spacing:3px;margin:18px 0">${htmlEscape(b.name || "BEAUTY PLUS")}</p><h1 style="font:34px/1.2 Georgia,serif;margin:12px 0">${htmlEscape(fillTemplate(t.heading, doc))}</h1></td></tr><tr><td style="padding:32px"><div style="font-size:15px;line-height:1.85;white-space:pre-line">${htmlEscape(fillTemplate(t.body, doc)).replace(/\\n/g, "\n")}</div><table role="presentation" style="width:100%;background:#f6f5ee;margin:26px 0;border-radius:10px"><tr><td style="padding:22px"><small style="color:#8b917c">${invoiceNumber(i)}</small><h2 style="font:28px Georgia;margin:10px 0">${jmd(i.total)}</h2><p style="font-size:12px">Status: ${htmlEscape(i.status)} · Outstanding: ${jmd(Math.max(0, i.total - i.paid))}</p></td></tr></table><p style="text-align:center"><a href="${htmlEscape(invoiceURL)}" style="display:inline-block;padding:15px 25px;border-radius:7px;background:${accent};color:white;text-decoration:none;font-size:13px">View your invoice</a></p><p style="font-size:12px;line-height:1.8;color:#7a887d">${htmlEscape(fillTemplate(t.footer, doc))}</p></td></tr><tr><td style="padding:24px 32px;background:#f6f6f0;font-size:11px;color:#74827b;line-height:1.8">${htmlEscape(b.name)}<br>${htmlEscape(b.address)}<br><a href="mailto:${htmlEscape(s.email_reply_to || b.email)}">${htmlEscape(s.email_reply_to || b.email)}</a> · ${htmlEscape(b.phone)}</td></tr></table></body></html>`;
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:28px 12px;background:#f5f5ef;color:#203a3f;font-family:Arial,sans-serif"><table role="presentation" style="max-width:620px;width:100%;margin:auto;border-collapse:collapse;background:white;border-radius:14px;overflow:hidden"><tr><td style="background:${accent};padding:32px;color:white;border-bottom:5px solid #d6a83d">${logo ? `<img src="${htmlEscape(logo)}" alt="${htmlEscape(b.name)}" style="width:120px;height:auto;background:white;border-radius:10px;padding:8px">` : ""}<p style="font-size:10px;letter-spacing:3px;margin:18px 0;color:#f5d47a">${htmlEscape(b.name || "BEAUTY PLUS")}</p><h1 style="font:34px/1.2 Georgia,serif;margin:12px 0">${htmlEscape(fillTemplate(t.heading, doc))}</h1></td></tr><tr><td style="padding:32px"><div style="font-size:15px;line-height:1.85;white-space:pre-line">${htmlEscape(fillTemplate(t.body, doc)).replace(/\\n/g, "\n")}</div>${courseHTML(doc)}<table role="presentation" style="width:100%;background:#f6f5ee;margin:26px 0;border-radius:10px"><tr><td style="padding:22px"><small style="color:#8b917c">${invoiceNumber(i)}</small><h2 style="font:28px Georgia;margin:10px 0">${jmd(i.total)}</h2><p style="font-size:12px">Status: ${htmlEscape(i.status)} · Outstanding: ${jmd(Math.max(0, i.total - i.paid))}</p></td></tr></table><p style="text-align:center"><a href="${htmlEscape(invoiceURL)}" style="display:inline-block;padding:15px 25px;border-radius:7px;background:${accent};color:white;text-decoration:none;font-size:15px">View your invoice</a>${course?.whatsapp ? `<br><a href="${htmlEscape(course.whatsapp)}" style="display:inline-block;margin-top:12px;padding:13px 25px;border-radius:7px;border:1px solid ${accent};color:${accent};text-decoration:none;font-size:15px">Message us on WhatsApp</a>` : ""}</p><p style="font-size:12px;line-height:1.8;color:#7a887d">${htmlEscape(fillTemplate(t.footer, doc))}</p></td></tr><tr><td style="padding:24px 32px;background:#f6f6f0;font-size:11px;color:#74827b;line-height:1.8">${htmlEscape(b.name)}<br>${htmlEscape(b.address)}<br><a href="mailto:${htmlEscape(s.email_reply_to || b.email)}">${htmlEscape(s.email_reply_to || b.email)}</a> · ${htmlEscape(b.phone)}</td></tr></table></body></html>`;
 }

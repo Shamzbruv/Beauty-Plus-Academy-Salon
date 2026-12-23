@@ -1,7 +1,7 @@
 import { PDFDocument, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { regular as regularData, bold as boldData } from "./invoice-fonts.js";
-import { invoiceNumber, jmd, publicHTTPS } from "./documents.js";
+import { courseDetails, invoiceNumber, jmd, publicHTTPS } from "./documents.js";
 
 export async function invoicePDF(doc) {
   const pdf = await PDFDocument.create();
@@ -14,15 +14,20 @@ export async function invoicePDF(doc) {
     s = doc.branding || {};
   const hex = /^#[0-9a-f]{6}$/i.test(s.invoice_accent)
     ? s.invoice_accent
-    : "#183d3c";
+    : "#071a52";
   const accent = rgb(
     ...[1, 3, 5].map((n) => parseInt(hex.slice(n, n + 2), 16) / 255),
   );
   const ink = rgb(0.13, 0.23, 0.25),
     muted = rgb(0.43, 0.5, 0.47),
-    pale = rgb(0.95, 0.96, 0.93);
+    pale = rgb(0.94, 0.95, 0.98),
+    gold = rgb(0.84, 0.66, 0.24);
   const clean = (v) =>
     String(v ?? "")
+      .replace(/[\u2010-\u2015]/g, "-")
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201c\u201d]/g, '"')
+      .replace(/\s*\u2022\s*/g, ", ")
       .normalize("NFKD")
       .replace(/[^\x20-\x7e\n]/g, " ");
   let page, y;
@@ -49,6 +54,7 @@ export async function invoicePDF(doc) {
     page = pdf.addPage([595, 842]);
     y = 786;
     page.drawRectangle({ x: 0, y: 830, width: 595, height: 12, color: accent });
+    page.drawRectangle({ x: 0, y: 827, width: 595, height: 3, color: gold });
     if (pdf.getPageCount() > 1) {
       text(b.name || "Beauty Plus", 42, y, 12, true, accent);
       text(invoiceNumber(i) + " / continued", 553, y, 9, false, muted, true);
@@ -111,14 +117,14 @@ export async function invoicePDF(doc) {
             ? await pdf.embedJpg(bytes)
             : null;
         if (image) {
-          const d = image.scaleToFit(130, 60);
+          const d = image.scaleToFit(150, 84);
           page.drawImage(image, {
             x: 42,
             y: y - d.height,
             width: d.width,
             height: d.height,
           });
-          y -= d.height + 18;
+          y -= d.height + 34;
         }
       }
     } catch {}
@@ -209,6 +215,7 @@ export async function invoicePDF(doc) {
   }
   y -= 10;
   room(215);
+  const course = courseDetails(doc);
   const outstanding = ["void", "refunded"].includes(i.status)
     ? 0
     : Math.max(0, Number(i.total) - Number(i.paid));
@@ -247,9 +254,40 @@ export async function invoicePDF(doc) {
       true,
     );
     paragraph(
-      "The remaining balance includes any amount due after your deposit.",
+      course
+        ? "The rest is your course fee, paid separately."
+        : "The remaining balance includes any amount due after your deposit.",
       9,
     );
+    y -= 12;
+  }
+  if (course) {
+    const heading = (t) => {
+      room(70);
+      y -= 16;
+      paragraph(t, 13, accent, 510, true);
+      y -= 3;
+    };
+    heading("Your class");
+    for (const [label, value] of course.facts) {
+      const wrapped = lines(value, 350, 10, true);
+      room(wrapped.length * 15);
+      text(label, 42, y, 10, false, muted);
+      for (const line of wrapped) {
+        text(line, 200, y, 10, true);
+        y -= 15;
+      }
+      y -= 2;
+    }
+    if (course.pay) {
+      heading("How to pay your registration fee");
+      paragraph("Use your reference when you pay.", 10, ink);
+      paragraph(course.pay.how, 10, ink);
+    }
+    if (course.bring.length) {
+      heading("What you need to register");
+      for (const item of course.bring) paragraph("- " + item, 10, ink);
+    }
     y -= 12;
   }
   paragraph(s.invoice_footer || "Thank you for choosing Beauty Plus.", 10, ink);

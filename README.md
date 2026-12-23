@@ -49,7 +49,7 @@ Course enrollment creates an invoice for the chosen course/kit plus registration
 4. Preview and edit booking, course, store, payment receipt, refund, and update templates. Toggle a template off to suppress it. Template text is escaped; placeholders are listed in the editor.
 5. Check the delivery log. It distinguishes queued, processing, sent/provider accepted, blocked, skipped, and failed messages. Use retry after correcting a sender/provider problem. Provider acceptance does not guarantee arrival in an inbox.
 
-Emails include the branded invoice PDF and private invoice link. Worker jobs use leases, retries, stable payload snapshots, and provider idempotency. Disabled templates are skipped. In-app alerts and permitted browser push cover bookings, store activity, courses, events, and low stock; delivery depends on device permissions and connectivity.
+Registration emails, their PDF, and the invoice page also show the class time, start date, reference, payment steps for the chosen method, and what to bring. These come from the course, Payment methods, and the registration page wording, so keep those current. Emails include the branded invoice PDF and private invoice link. Worker jobs use leases, retries, stable payload snapshots, and provider idempotency. Disabled templates are skipped. In-app alerts and permitted browser push cover bookings, store activity, courses, events, and low stock; delivery depends on device permissions and connectivity.
 
 Supabase authentication emails (such as owner password recovery) use Supabase Auth's separate email settings. Business template changes do not alter those system messages. Employees use owner-issued temporary passwords and may change their password inside the workspace.
 
