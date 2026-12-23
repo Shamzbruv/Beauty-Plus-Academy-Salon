@@ -1,0 +1,27 @@
+# One-off, read-only: yes/no answers about email delivery. Prints no customer data.
+name: Check email delivery
+on:
+  push:
+    branches: [claude/nice-carson-dqrd86]
+    paths: [.github/workflows/email-check.yml]
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - env:
+          SUPABASE_TOKEN: ${{ secrets.SUPABASE_TOKEN }}
+          QUERY: >-
+            select
+            exists(select 1 from bp_private.runtime_config where key='resend_api_key' and value<>'') as provider_connected,
+            coalesce((select enabled from public.bp_email_templates where id='course'),false) as course_email_on,
+            exists(select 1 from public.bp_email_outbox where template_id='course') as any_course_email,
+            exists(select 1 from public.bp_email_outbox where template_id='course' and status='sent') as any_course_sent,
+            exists(select 1 from public.bp_email_outbox where status='sent') as any_sent,
+            exists(select 1 from public.bp_email_outbox where status='blocked') as any_blocked,
+            exists(select 1 from public.bp_email_outbox where status='failed') as any_failed
+        run: |
+          jq -n --arg query "$QUERY" '{query: $query}' | curl --silent --show-error --fail-with-body \
+            -H "Authorization: Bearer $SUPABASE_TOKEN" -H "Content-Type: application/json" \
+            --data @- https://api.supabase.com/v1/projects/pbazdphnjvnygegmeujv/database/query
