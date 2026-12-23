@@ -96,6 +96,7 @@ const guides = {
   invoices: [
     "Bookings, course requests, and store orders have linked invoices. A booking invoice shows its full price and deposit; course invoices include tuition and registration.",
     "Record only payments verified with your bank or provider. Refunds require a reason and stay in the audit trail.",
+    "To clear out tests, tick the invoices and choose Delete selected. This is permanent and also removes the linked booking, registration or order. Cancel real bookings instead of deleting them.",
     "Tuition requests with a matching enrollment email and course can share the enrollment invoice.",
   ],
   emails: [
@@ -501,7 +502,7 @@ async function orderDetail(id) {
       .map(([k, v]) => `<div><small>${k}</small><p>${esc(v)}</p></div>`)
       .join(
         "",
-      )}</div><div class="table-wrap" style="margin-top:20px"><table><tbody>${items.map((l) => `<tr><td>${esc(l.name)}<small>${l.quantity} sold · ${l.returned_qty} returned</small></td><td>${money(l.line_total)}</td></tr>`).join("")}</tbody></table></div><div class="studio-actions" style="margin:20px 0">${btn("View invoice", "invoice-open", false, `data-id="${i.id}"`)}${context.is_admin ? btn("Return / refund", "refund-order", false, `data-id="${o.id}"`) : ""}</div>${context.is_admin ? select("status", "Order status", ["pending", "confirmed", "preparing", "ready", "dispatched", "completed", "cancelled", "refunded"], o.status) : ""}`,
+      )}</div><div class="table-wrap" style="margin-top:20px"><table><tbody>${items.map((l) => `<tr><td>${esc(l.name)}<small>${l.quantity} sold · ${l.returned_qty} returned</small></td><td>${money(l.line_total)}</td></tr>`).join("")}</tbody></table></div><div class="studio-actions" style="margin:20px 0">${btn("View invoice", "invoice-open", false, `data-id="${i.id}"`)}${context.is_admin ? btn("Return / refund", "refund-order", false, `data-id="${o.id}"`) + btn("Delete order", "records-delete", false, `data-id="${i.id}"`) : ""}</div>${context.is_admin ? select("status", "Order status", ["pending", "confirmed", "preparing", "ready", "dispatched", "completed", "cancelled", "refunded"], o.status) : ""}`,
     context.is_admin ? "Save status" : "",
     context.is_admin
       ? async (f) => {
@@ -522,8 +523,46 @@ async function showInvoice(id, request = false) {
   if (!doc?.invoice) throw new Error("Invoice not found.");
   modal(
     invoiceNumber(doc.invoice),
-    `<div class="studio-actions" style="margin-bottom:20px">${btn("Print invoice", "invoice-print")}${btn("Download PDF", "invoice-pdf", false, `data-token="${doc.access_token}"`)}${context.can_pos && doc.invoice.paid < doc.invoice.total ? btn("Record verified payment", "invoice-payment", true, `data-id="${doc.invoice.id}" data-balance="${doc.invoice.total - doc.invoice.paid}"`) : ""}${context.is_admin && doc.invoice.source_kind !== "store" && doc.invoice.paid > doc.invoice.refunded ? btn("Record refund", "invoice-refund", false, `data-id="${doc.invoice.id}" data-balance="${doc.invoice.paid - doc.invoice.refunded}"`) : ""}</div><div id="invoice-preview">${invoiceHTML(doc)}</div>`,
+    `<div class="studio-actions" style="margin-bottom:20px">${btn("Print invoice", "invoice-print")}${btn("Download PDF", "invoice-pdf", false, `data-token="${doc.access_token}"`)}${context.can_pos && doc.invoice.paid < doc.invoice.total ? btn("Record verified payment", "invoice-payment", true, `data-id="${doc.invoice.id}" data-balance="${doc.invoice.total - doc.invoice.paid}"`) : ""}${context.is_admin ? btn("Delete invoice", "records-delete", false, `data-id="${doc.invoice.id}"`) : ""}${context.is_admin && doc.invoice.source_kind !== "store" && doc.invoice.paid > doc.invoice.refunded ? btn("Record refund", "invoice-refund", false, `data-id="${doc.invoice.id}" data-balance="${doc.invoice.paid - doc.invoice.refunded}"`) : ""}</div><div id="invoice-preview">${invoiceHTML(doc)}</div>`,
     "",
+  );
+}
+document.addEventListener("change", (e) => {
+  if (e.target.matches?.("[data-pick-all]"))
+    document
+      .querySelectorAll("[data-pick]")
+      .forEach((x) => (x.checked = e.target.checked));
+});
+// Permanently removes test or mistaken records with everything tied to them.
+function deleteRecords({ ids = [], request = "" }) {
+  const list = state.invoices.filter(
+      (i) => ids.includes(i.id) || (request && i.submission_id === request),
+    ),
+    paid = list.filter((i) => Number(i.paid) > 0),
+    count = Math.max(list.length, 1);
+  modal(
+    count > 1 ? `Delete ${count} invoices?` : "Delete this record?",
+    `${list.length ? `<ul class="delete-list">${list.map((i) => `<li><strong>${invoiceNumber(i)}</strong> ${esc(i.customer_name)} · ${money(i.total)}${Number(i.paid) > 0 ? ` · <strong>${money(i.paid)} paid</strong>` : ""}</li>`).join("")}</ul>` : ""}<p>This removes the invoice together with its booking, registration or order, and its waiting emails. Store items go back into stock. The customer is not told.</p><p><strong>You cannot undo this.</strong> For a real customer who changed their mind, close this and set the status to cancelled instead.</p>${paid.length ? `<p class="notice">${paid.length > 1 ? `${paid.length} of these have` : "This has"} recorded payments. Deleting also removes that money from your sales figures. It does not send money back to anyone.</p>${field("confirm", "Type DELETE to continue", "", "text", 'required autocomplete="off"')}` : ""}`,
+    "Delete permanently",
+    async (f) => {
+      if (
+        paid.length &&
+        f.elements.confirm.value.trim().toUpperCase() !== "DELETE"
+      )
+        throw new Error("Type the word DELETE to continue.");
+      const result = await checked(
+        db.rpc("bp_delete_records", {
+          p: {
+            invoice_ids: ids,
+            request_id: request,
+            confirm_paid: paid.length > 0,
+          },
+        }),
+      );
+      toast(
+        result.deleted > 1 ? `${result.deleted} records deleted.` : "Deleted.",
+      );
+    },
   );
 }
 function invoicesPage() {
@@ -531,16 +570,17 @@ function invoicesPage() {
     header(
       "Clear invoices. Confident payments.",
       "Deposits, tuition, and sales—all tied to their source.",
-      btn("Export invoices", "invoices-export"),
+      btn("Delete selected", "records-delete-selected") +
+        btn("Export invoices", "invoices-export"),
     ) +
     `<div class="toolbar"><input id="studio-search" class="search" value="${esc(query)}" placeholder="Search invoice number, customer, or category…"></div><div class="table-wrap">${
       state.invoices.length
-        ? `<table><thead><tr><th>Invoice</th><th>Customer</th><th>Category</th><th>Total</th><th>Paid / due</th><th>Status</th><th></th></tr></thead><tbody>${filtered(
+        ? `<table><thead><tr><th><input type="checkbox" data-pick-all aria-label="Select every invoice shown"></th><th>Invoice</th><th>Customer</th><th>Category</th><th>Total</th><th>Paid / due</th><th>Status</th><th></th></tr></thead><tbody>${filtered(
             state.invoices,
           )
             .map(
               (i) =>
-                `<tr><td>${invoiceNumber(i)}<small>${date(i.created_at)}</small></td><td>${esc(i.customer_name)}<small>${esc(i.customer_email)}</small></td><td>${esc(i.source_kind)}</td><td>${money(i.total)}</td><td>${money(i.paid)} paid<small>${money(Math.max(0, i.total - i.paid))} due</small></td><td>${badge(i.status)}</td><td>${btn("Open", "invoice-open", false, `data-id="${i.id}"`)}</td></tr>`,
+                `<tr><td><input type="checkbox" data-pick="${i.id}" aria-label="Select ${invoiceNumber(i)}"></td><td>${invoiceNumber(i)}<small>${date(i.created_at)}</small></td><td>${esc(i.customer_name)}<small>${esc(i.customer_email)}</small></td><td>${esc(i.source_kind)}</td><td>${money(i.total)}</td><td>${money(i.paid)} paid<small>${money(Math.max(0, i.total - i.paid))} due</small></td><td>${badge(i.status)}</td><td>${btn("Open", "invoice-open", false, `data-id="${i.id}"`)}</td></tr>`,
             )
             .join("")}</tbody></table>`
         : empty(
@@ -1166,6 +1206,16 @@ async function handle(a, b) {
   if (a === "booking-open") return bookingEdit(id);
   if (a === "request-invoice") return showInvoice(id, true);
   if (a === "invoice-open") return showInvoice(id);
+  if (a === "records-delete") return deleteRecords({ ids: [id] });
+  if (a === "request-delete") return deleteRecords({ request: id });
+  if (a === "records-delete-selected") {
+    const ids = [...document.querySelectorAll("[data-pick]:checked")].map(
+      (x) => x.dataset.pick,
+    );
+    if (!ids.length)
+      throw new Error("Tick the invoices you want to delete first.");
+    return deleteRecords({ ids });
+  }
   if (a === "order-open") return orderDetail(id);
   if (a === "staff-new") return staffEdit();
   if (a === "staff-edit") return staffEdit(id);

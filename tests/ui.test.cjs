@@ -34,7 +34,8 @@ test("owner studio and public forms work on desktop and mobile with isolated API
       invoices = [],
       shifts = [],
       savedSale = null;
-    const held = [];
+    const held = [],
+      deleted = [];
     const staff = [],
       deliveries = [
         {
@@ -312,7 +313,13 @@ test("owner studio and public forms work on desktop and mobile with isolated API
         else if (url.pathname.includes("bp_staff")) data = staff;
         else if (url.pathname.includes("bp_shifts")) data = shifts;
         else if (url.pathname.includes("bp_held_carts")) data = held;
-        else if (url.pathname.includes("rpc/bp_request_quote")) {
+        else if (url.pathname.includes("rpc/bp_delete_records")) {
+          const { p } = req.postDataJSON();
+          deleted.push(p);
+          submissions = submissions.filter((x) => x.id !== p.request_id);
+          invoices = invoices.filter((x) => !p.invoice_ids.includes(x.id));
+          data = { deleted: p.invoice_ids.length || 1 };
+        } else if (url.pathname.includes("rpc/bp_request_quote")) {
           const row = submissions.find((s) => s.id === req.postDataJSON().p_id);
           data = row
             ? [
@@ -620,6 +627,39 @@ test("owner studio and public forms work on desktop and mobile with isolated API
     await page.waitForSelector("#request-form");
     assert.match(await page.locator("#request-form").textContent(), /Test Client/);
     assert.equal(new URL(page.url()).hash, "#bookings");
+    const removedId = submissions.at(-1).id;
+    await page.locator('[data-studio="request-delete"]').click();
+    await page.getByRole("button", { name: "Delete permanently" }).click();
+    await page.waitForFunction(() => !document.querySelector("#editor").open);
+    assert.equal(deleted[0].request_id, removedId);
+    assert(!submissions.some((x) => x.id === removedId));
+    const keep = invoices;
+    invoices = [0, 500, 0].map((paid, n) => ({
+      ...doc().invoice,
+      id: `80000000-0000-4000-8000-00000000000${n}`,
+      number: 900 + n,
+      paid,
+    }));
+    await page.goto("http://localhost/admin/index.html#invoices");
+    await page.reload();
+    await page.locator('[data-pick$="000"]').check();
+    await page.locator('[data-pick$="001"]').check();
+    await page.locator('[data-studio="records-delete-selected"]').click();
+    await page.locator("#studio-form [name=confirm]").fill("no");
+    await page.getByRole("button", { name: "Delete permanently" }).click();
+    await page.waitForFunction(() =>
+      document.body.textContent.includes("Type the word DELETE"),
+    );
+    assert.equal(deleted.length, 1, "Paid invoices need the typed word");
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+    await page.locator("#studio-form [name=confirm]").fill("delete");
+    await page.getByRole("button", { name: "Delete permanently" }).click();
+    await page.waitForFunction(
+      () => document.querySelectorAll("[data-pick]").length === 1,
+    );
+    assert.equal(deleted[1].confirm_paid, true);
+    assert.equal(invoices.length, 1);
+    invoices = keep;
     await page.goto("http://localhost/enroll.html");
     await page.waitForSelector("#bp-business");
     assert.equal(await page.locator(".course-card").count(), 11);

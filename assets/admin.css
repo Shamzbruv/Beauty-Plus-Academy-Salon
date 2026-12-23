@@ -1946,3 +1946,15 @@ dialog::backdrop {
   min-height: 40px;
   padding: 8px 10px;
 }
+[data-pick],
+[data-pick-all] {
+  width: 20px;
+  height: 20px;
+}
+.delete-list {
+  max-height: 220px;
+  margin: 0 0 16px;
+  padding-left: 20px;
+  overflow: auto;
+  line-height: 1.8;
+}

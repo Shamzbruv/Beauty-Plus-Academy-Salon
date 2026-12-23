@@ -1113,7 +1113,7 @@ async function savePayments() {
 function requestDetail(id) {
   const s = submissions.find((r) => r.id === id);
   const d = s.data;
-  editor.innerHTML = `<form id="request-form"><div class="dialog-header"><div><span class="eyebrow">${esc(s.kind)} RECORD</span><h2>${esc(s.name)}</h2><p>${esc(d.item || s.kind)}</p></div><button class="dialog-close" type="button" data-close>×</button></div><div class="dialog-body"><button type="button" class="button" data-studio="request-invoice" data-id="${s.id}">Open linked invoice</button><div class="notice">Check the transaction in your bank / provider dashboard before marking Paid. A customer reference is not payment confirmation.</div><div class="detail-grid">${[
+  editor.innerHTML = `<form id="request-form"><div class="dialog-header"><div><span class="eyebrow">${esc(s.kind)} RECORD</span><h2>${esc(s.name)}</h2><p>${esc(d.item || s.kind)}</p></div><button class="dialog-close" type="button" data-close>×</button></div><div class="dialog-body"><button type="button" class="button" data-studio="request-invoice" data-id="${s.id}">Open linked invoice</button>${studio.context.is_admin ? ` <button type="button" class="button danger" data-studio="request-delete" data-id="${s.id}">Delete</button>` : ""}<div class="notice">Check the transaction in your bank / provider dashboard before marking Paid. A customer reference is not payment confirmation.</div><div class="detail-grid">${[
     ["Email", s.email],
     ["Phone", s.phone],
     ["Reference", s.id],
