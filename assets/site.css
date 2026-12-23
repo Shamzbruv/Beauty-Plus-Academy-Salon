@@ -6,6 +6,7 @@
 .bp-section:nth-of-type(even) {
   background: #fff;
 }
+.bp-section h1,
 .bp-section h2 {
   font-family: Georgia, serif;
   font-size: clamp(28px, 4vw, 44px);
@@ -1379,7 +1380,7 @@ a.course-enroll-btn {
 .reg-page .section-heading {
   margin-bottom: 22px;
 }
-.reg-page .section-heading h2 {
+.reg-page .section-heading h1 {
   font-size: clamp(1.7rem, 4vw, 2.5rem);
 }
 .reg-page .reg-ready {
@@ -1415,7 +1416,7 @@ a.course-enroll-btn {
   padding: 80px 22px;
 }
 .shop-hero h1,
-.page-lead h2 {
+.page-lead h1 {
   font-family: "Playfair Display", Georgia, serif;
   font-weight: 700;
   font-size: clamp(2.8rem, 6vw, 5.2rem);

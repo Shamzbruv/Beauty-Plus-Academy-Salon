@@ -32,7 +32,7 @@ function image(url, alt = "") {
 function card(row, body, action = "") {
   return `<article class="bp-card">${row.data.image ? image(row.data.image, row.data.alt || row.title) : ""}<div class="bp-card-body"><h3>${esc(row.title)}</h3>${body}${action}</div></article>`;
 }
-function section(id, title, body) {
+function section(id, title, body, tag = "h2") {
   let el = document.getElementById(id);
   if (!el) {
     el = document.createElement("section");
@@ -40,7 +40,7 @@ function section(id, title, body) {
     el.className = "bp-section";
     ($("main") || document.body).append(el);
   }
-  el.innerHTML = `<div class="container"><p class="bp-kicker">BEAUTY PLUS • YOUR NEXT CHAPTER</p><h2>${esc(title)}</h2>${body}</div>`;
+  el.innerHTML = `<div class="container"><p class="bp-kicker">BEAUTY PLUS • YOUR NEXT CHAPTER</p><${tag}>${esc(title)}</${tag}>${body}</div>`;
   return el;
 }
 function applyPages() {
@@ -262,6 +262,29 @@ function serviceCatalog() {
   };
   $("#serviceSearch").oninput = render;
   render();
+}
+// Search engines read the current courses and fees, never an old copy.
+function courseSearchData() {
+  if (!onPage("enroll")) return;
+  const script = document.createElement("script");
+  script.type = "application/ld+json";
+  script.textContent = JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": courses.map((c) => ({
+      "@type": "Course",
+      name: c.title,
+      description: c.data.description || c.title,
+      url: `${location.origin}/register.html?course=${encodeURIComponent(c.id)}`,
+      provider: { "@id": location.origin + "/#academy" },
+      offers: {
+        "@type": "Offer",
+        category: "Paid",
+        price: Number(c.data.price),
+        priceCurrency: "JMD",
+      },
+    })),
+  });
+  document.head.append(script);
 }
 function courseOptions() {
   return (
@@ -746,6 +769,7 @@ function events() {
     "bp-events",
     full ? "Something beautiful is happening." : "Join us at Beauty Plus",
     `<p class="bp-intro">Workshops, beauty experiences, and opportunities to grow. Find your next event.</p><div class="bp-grid">${list.map((r) => card(r, `<p>${esc(r.data.description)}</p><p>${date(r.data.starts_at)} • ${esc(r.data.location)}</p><strong>${r.data.price ? money(r.data.price) : "Free entry"}</strong>`, `<button class="bp-button" data-event="${r.id}" ${r.data.registration_open === false || (r.data.registration_deadline && Date.parse(r.data.registration_deadline) < Date.now()) ? "disabled" : ""}>${r.data.registration_open === false ? "Registration closed" : "View registration form →"}</button>`)).join("") || "<p>New events will be announced here. Check back soon.</p>"}</div>`,
+    full ? "h1" : "h2",
   );
   if (full) $("#bp-events").classList.add("page-lead");
   document
@@ -816,6 +840,7 @@ async function boot() {
     services = of("service");
     courses = of("course");
     applyPages();
+    courseSearchData();
     serviceCatalog();
     courseCatalog();
     gallery();
