@@ -1,0 +1,36 @@
+# One-off: rehearses and applies two reviewed migrations, then deploys the email worker. Removed after it has run.
+name: Apply booking alerts and deletion
+on:
+  push:
+    branches: [claude/nice-carson-dqrd86]
+    paths: [.github/workflows/alerts-and-deletion.yml]
+permissions:
+  contents: read
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rehearse and migrate
+        env:
+          SUPABASE_TOKEN: ${{ secrets.SUPABASE_TOKEN }}
+        run: |
+          run() {
+            jq -n --rawfile query "$1" '{query: $query}' > body.json
+            curl --silent --show-error --fail-with-body --output "$2" \
+              -H "Authorization: Bearer $SUPABASE_TOKEN" -H "Content-Type: application/json" \
+              --data @body.json https://api.supabase.com/v1/projects/pbazdphnjvnygegmeujv/database/query \
+              || { grep -o '"message":"[^"]*' "$2" | cut -c1-300; exit 1; }
+          }
+          cat supabase/migrations/20261223210000_booking_alert_email.sql supabase/migrations/20261223220000_delete_records.sql > both.sql
+          for t in booking-alert delete-records service-deposits payment-uses registration-details commerce-security; do
+            { echo 'begin;'; cat both.sql; sed '/^begin;$/d' "tests/$t.sql"; } > rehearsal.sql
+            echo "Rehearsing $t"; run rehearsal.sql /tmp/out
+          done
+          { echo 'begin;'; cat both.sql; echo 'commit;'; } > apply.sql
+          echo "Applying"; run apply.sql /tmp/out; echo "Applied"
+      - name: Deploy email worker
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_TOKEN }}
+        run: npx --yes supabase@2 functions deploy bp-business --project-ref pbazdphnjvnygegmeujv --use-api
