@@ -15,10 +15,25 @@ import {
 const $ = (s) => document.querySelector(s),
   app = $("#app"),
   editor = $("#editor");
+// Alert emails link to one booking: #bookings/<reference>.
+function readHash() {
+  const [view, id = ""] = location.hash.slice(1).split("/");
+  linkedRequest = /^[0-9a-f-]{36}$/i.test(id) ? id : "";
+  return view;
+}
+function openLinkedRequest() {
+  if (!linkedRequest) return;
+  const id = linkedRequest;
+  linkedRequest = "";
+  history.replaceState(history.state, "", "#" + active);
+  if (submissions.some((s) => s.id === id)) requestDetail(id);
+  else toast("That booking could not be found. It may have been removed.", true);
+}
 let content = [],
   submissions = [],
   user = null,
-  active = location.hash.slice(1) || "dashboard",
+  linkedRequest = "",
+  active = readHash() || "dashboard",
   viewFilter = "active",
   search = "",
   pageFilter = "index",
@@ -1321,6 +1336,7 @@ async function start() {
     }
     await load();
     shell();
+    openLinkedRequest();
     studio.live();
     if (accountRecovery) passwordDialog();
   } catch (e) {
@@ -1581,7 +1597,7 @@ document.addEventListener("change", async (e) => {
 });
 window.addEventListener("hashchange", () => {
   if (user) {
-    const next = location.hash.slice(1);
+    const next = readHash();
     if (
       sections.some((s) => s[0] === next) &&
       studio.allowed(next) &&
@@ -1590,6 +1606,7 @@ window.addEventListener("hashchange", () => {
       active = next;
       shell();
     }
+    openLinkedRequest();
   }
 });
 accountRecovery =

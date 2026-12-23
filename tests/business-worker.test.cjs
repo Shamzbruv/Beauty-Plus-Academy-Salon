@@ -287,6 +287,35 @@ test("business worker enforces roles, blocks missing setup, and retries a stable
       !messages.at(-1).body.html.includes("Account number: FIXTURE"),
       "Payment steps disappear once a payment is recorded",
     );
+    job.id = "fixture-alert";
+    job.snapshot = null;
+    document.booking = {
+      id: "70000000-0000-4000-8000-000000000001",
+      service: "Fixture <i>service</i>",
+      start: "2030-03-01T15:00:00Z",
+      name: "Fixture Client",
+      phone: "876-555-0000",
+      email: "client@example.com",
+      price: 4000,
+      deposit: 1200,
+      payment: "Bank deposit",
+      notes: "Fixture note",
+    };
+    await invoke("process", {}, { "x-bp-worker-key": "fixture-worker" });
+    const alert = messages.at(-1).body;
+    for (const expected of [
+      "/admin/index.html#bookings/70000000-0000-4000-8000-000000000001",
+      "https://wa.me/18765550000",
+      "Friday",
+      "10:00",
+      "JMD 1,200.00",
+      "Fixture note",
+    ])
+      assert(alert.html.includes(expected), expected + " is in the alert");
+    assert(!alert.html.includes("<i>service"));
+    assert.equal(alert.reply_to, "client@example.com");
+    assert.equal(alert.attachments, undefined);
+    delete document.booking;
   } finally {
     global.fetch = originalFetch;
     delete global.__bpFixture;

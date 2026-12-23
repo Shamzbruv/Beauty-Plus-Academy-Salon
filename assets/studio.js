@@ -805,7 +805,7 @@ function editTemplate(id) {
   const t = state.templates.find((t) => t.id === id);
   modal(
     t.name,
-    `<div class="form-grid">${field("subject", "Email subject", t.subject, "text", "required")}${field("heading", "Main heading", t.heading, "text", "required")}${field("body", "Email message", t.body, "textarea", "required")}${field("footer", "Footer", t.footer, "textarea")}${check("enabled", "Send this type of email automatically", t.enabled)}</div><p class="notice">Available placeholders: {{customer_name}}, {{business_name}}, {{invoice_number}}, {{total}}, {{due}}, {{appointment_date}}, {{status}}. The invoice attachment and totals are generated automatically.</p>`,
+    `<div class="form-grid">${field("subject", "Email subject", t.subject, "text", "required")}${field("heading", "Main heading", t.heading, "text", "required")}${field("body", "Email message", t.body, "textarea", "required")}${field("footer", "Footer", t.footer, "textarea")}${id === "booking_alert" ? field("recipient", `Send booking alerts to (blank = ${businessSettings().email})`, t.recipient || "", "email") : ""}${check("enabled", "Send this type of email automatically", t.enabled)}</div><p class="notice">Available placeholders: {{customer_name}}, {{business_name}}, {{invoice_number}}, {{total}}, {{due}}, {{appointment_date}}, {{service}}, {{status}}. ${id === "booking_alert" ? "This email comes to you, not the client. The booking details and the button to open it are added automatically." : "The invoice attachment and totals are generated automatically."}</p>`,
     "Save email template",
     async (f) => {
       await checked(
@@ -817,6 +817,9 @@ function editTemplate(id) {
             body: f.elements.body.value,
             footer: f.elements.footer.value,
             enabled: f.elements.enabled.checked,
+            ...(f.elements.recipient
+              ? { recipient: f.elements.recipient.value.trim() }
+              : {}),
             updated_at: new Date().toISOString(),
           })
           .eq("id", id),

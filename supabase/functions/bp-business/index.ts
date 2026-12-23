@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import webpush from "npm:web-push@3.6.7";
 import {
+  bookingAlertHTML,
   emailHTML,
   fillTemplate,
   invoiceNumber,
@@ -64,19 +65,29 @@ async function runWorker() {
       }
       const doc = payload.document,
         settings = doc.branding || {},
-        recipient = payload.recipient;
+        recipient = payload.recipient,
+        alert = !!doc.booking;
       const existing = job.snapshot;
       const snapshot = existing || {
         subject: fillTemplate(payload.template.subject, doc),
-        html: emailHTML(
-          doc,
-          payload.template,
-          origin + "/invoice.html?token=" + String(payload.access_token),
-        ),
+        html: alert
+          ? bookingAlertHTML(
+              doc,
+              payload.template,
+              origin + "/admin/index.html#bookings/" + doc.booking.id,
+            )
+          : emailHTML(
+              doc,
+              payload.template,
+              origin + "/invoice.html?token=" + String(payload.access_token),
+            ),
         from: `${String(settings.email_from_name || doc.business.name).replace(/[<>\r\n]/g, "")} <${settings.email_from || doc.business.email}>`,
-        reply_to: settings.email_reply_to || doc.business.email,
+        // Replying to an alert writes to the client who booked.
+        reply_to: alert
+          ? doc.booking.email
+          : settings.email_reply_to || doc.business.email,
       };
-      if (!snapshot.attachments) {
+      if (!alert && !snapshot.attachments) {
         const pdf = await invoicePDF(doc);
         snapshot.attachments = [
           {
@@ -310,8 +321,23 @@ Deno.serve(async (req) => {
                 status: "Request received",
               },
       };
+      if (p.template === "booking_alert")
+        doc.booking = {
+          service: "Sample service",
+          start: new Date(Date.now() + 7 * 86400000).toISOString(),
+          name: "Your customer",
+          phone: "876-555-1234",
+          email: "customer@example.com",
+          contact: "WhatsApp",
+          notes: "Anything the client wrote for you.",
+          price: 6500,
+          deposit: 3250,
+          payment: "Bank deposit",
+        };
       return json({
-        html: emailHTML(doc, t, origin + "/"),
+        html: doc.booking
+          ? bookingAlertHTML(doc, t, origin + "/admin/index.html#bookings")
+          : emailHTML(doc, t, origin + "/"),
         subject: fillTemplate(t.subject, doc),
       });
     }

@@ -613,6 +613,13 @@ test("owner studio and public forms work on desktop and mobile with isolated API
       "Confirmation uses the authoritative server amount",
     );
     await page.locator(".bp-dialog[open] .bp-close").click();
+    // The alert email opens this booking directly.
+    await page.goto(
+      "http://localhost/admin/index.html#bookings/" + submissions.at(-1).id,
+    );
+    await page.waitForSelector("#request-form");
+    assert.match(await page.locator("#request-form").textContent(), /Test Client/);
+    assert.equal(new URL(page.url()).hash, "#bookings");
     await page.goto("http://localhost/enroll.html");
     await page.waitForSelector("#bp-business");
     assert.equal(await page.locator(".course-card").count(), 11);
