@@ -783,6 +783,29 @@ test("owner studio and public forms work on desktop and mobile with isolated API
       csvLines[1].match(/"(?:[^"]|"")*"/g).length,
       "CSV headers align with private enrollment fields",
     );
+    // Shop and Events share the text the owner edits for Home.
+    const notice = rows.find((x) => x.id === "index-text-1");
+    notice.data.value = "Fixture announcement";
+    for (const name of ["index", "shop", "events"]) {
+      await page.goto(`http://localhost/${name}.html`);
+      await page.waitForSelector("#bp-business");
+      assert.match(
+        await page.locator(".top-banner").textContent(),
+        /Fixture announcement/,
+        name + " shows the owner's announcement",
+      );
+    }
+    for (const name of ["index", "salon", "enroll", "register", "book", "shop", "events"])
+      assert.deepEqual(
+        [
+          ...fs
+            .readFileSync(path.join(root, name + ".html"), "utf8")
+            .match(/<nav class="nav-links"[\s\S]*?<\/nav>/)[0]
+            .matchAll(/<a [^>]*>(.*?)<\/a>/g),
+        ].map((m) => m[1].replace(/<[^>]*>/g, "")),
+        ["Home", "Salon Services", "Academy &amp; Enroll", "Contact", "Shop", "Events"],
+        name + " has the full menu",
+      );
     await page.goto("http://localhost/events.html");
     await page.waitForSelector("[data-event]");
     await page.locator("[data-event]").click();

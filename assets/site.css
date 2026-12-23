@@ -382,7 +382,7 @@
   padding: 16px 22px;
   border-radius: 9px;
   font: 600 12px Arial;
-  color: #27493e;
+  color: #071a52;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -405,7 +405,7 @@
   border-radius: 9px;
   padding: 16px;
   font: 13px Arial;
-  color: #17362e;
+  color: #17253e;
 }
 .shop-filters {
   display: flex;
@@ -425,8 +425,8 @@
   cursor: pointer;
 }
 .shop-filters button.active {
-  background: #1e453f;
-  border-color: #1e453f;
+  background: #071a52;
+  border-color: #071a52;
   color: white;
 }
 .shop-products {
@@ -473,7 +473,7 @@
 }
 .shop-product-info p {
   font: 600 15px Arial;
-  color: #28463c;
+  color: #071a52;
 }
 .shop-product-info p small {
   font-weight: 400;
@@ -527,7 +527,7 @@
 }
 .shop-delivery-note {
   padding: 45px;
-  background: #eef1e8;
+  background: #f1f4fa;
   border-radius: 13px;
   margin-top: 65px;
 }
@@ -1391,4 +1391,67 @@ a.course-enroll-btn {
 }
 .guided-form .form-grid + .field {
   margin-top: 18px;
+}
+/* The store and events pages open with the same navy and gold banner as the other pages. */
+.shop-hero,
+.page-lead {
+  background:
+    radial-gradient(
+      circle at 12% 12%,
+      rgba(245, 212, 122, 0.24),
+      transparent 30rem
+    ),
+    linear-gradient(135deg, #071a52, #0f3d9d 58%, #030918);
+  color: #fff;
+}
+#shop-root {
+  padding-top: 0;
+}
+.shop-hero {
+  margin: 0 calc(50% - 50vw) 36px;
+  padding: 70px max(30px, calc(50vw - 590px));
+}
+.page-lead {
+  padding: 80px 22px;
+}
+.shop-hero h1,
+.page-lead h2 {
+  font-family: "Playfair Display", Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(2.8rem, 6vw, 5.2rem);
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.shop-hero .bp-kicker,
+.page-lead .bp-kicker,
+.shop-benefits {
+  color: #f5d47a;
+}
+.shop-benefits {
+  font-size: 13px;
+}
+.shop-hero > div > p:not(.bp-kicker),
+.page-lead .container > p,
+.page-lead .bp-grid > p {
+  color: rgba(255, 255, 255, 0.85);
+}
+.page-lead .container > .bp-kicker {
+  color: #f5d47a;
+}
+.page-lead .bp-card {
+  color: #17253e;
+}
+.shop-bag span {
+  background: #f5d47a;
+}
+.shop-empty h2,
+.shop-product-info h2,
+.shop-delivery-note h2 {
+  font-family: "Playfair Display", Georgia, serif;
+}
+@media (max-width: 500px) {
+  .shop-hero {
+    margin-bottom: 26px;
+    padding: 50px 18px;
+  }
 }

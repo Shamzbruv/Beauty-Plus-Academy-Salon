@@ -747,6 +747,7 @@ function events() {
     full ? "Something beautiful is happening." : "Join us at Beauty Plus",
     `<p class="bp-intro">Workshops, beauty experiences, and opportunities to grow. Find your next event.</p><div class="bp-grid">${list.map((r) => card(r, `<p>${esc(r.data.description)}</p><p>${date(r.data.starts_at)} • ${esc(r.data.location)}</p><strong>${r.data.price ? money(r.data.price) : "Free entry"}</strong>`, `<button class="bp-button" data-event="${r.id}" ${r.data.registration_open === false || (r.data.registration_deadline && Date.parse(r.data.registration_deadline) < Date.now()) ? "disabled" : ""}>${r.data.registration_open === false ? "Registration closed" : "View registration form →"}</button>`)).join("") || "<p>New events will be announced here. Check back soon.</p>"}</div>`,
   );
+  if (full) $("#bp-events").classList.add("page-lead");
   document
     .querySelectorAll("[data-event]")
     .forEach(
