@@ -398,6 +398,23 @@ function courseCatalog() {
   }
   render();
 }
+// Plain wording for the usual ways to pay; other methods keep the owner's label.
+const PAY_CHOICES = {
+  cash: ["Pay cash", "Bring the money to the salon."],
+  bank: ["Make a bank deposit", "Deposit at the bank, or transfer online."],
+  wipay: ["Pay by card with WiPay", "Use your debit or credit card online."],
+};
+function payChoices(enabled) {
+  const order = Object.keys(PAY_CHOICES);
+  const rank = (p) => (order.indexOf(p.provider) + 1 || 99);
+  return [...enabled]
+    .sort((a, b) => rank(a) - rank(b))
+    .map((p) => {
+      const [title, note] = PAY_CHOICES[p.provider] || [p.label, ""];
+      return `<label class="radio-card"><input type="radio" name="bp_payment" value="${esc(p.id)}" data-label="${esc(title)}" data-missing="Please pick how you will pay." required><span>${esc(title)}${note ? `<small>${esc(note)}</small>` : ""}</span></label>`;
+    })
+    .join("");
+}
 function paymentFields(form) {
   const enabled = (settings.payments || []).filter((p) => p.enabled);
   const box = document.createElement("div");
@@ -406,7 +423,7 @@ function paymentFields(form) {
   if (form.id === "registrationForm") {
     // Large tap targets with the plain-language choice, in place of a menu.
     box.querySelector("label").outerHTML =
-      `<div class="radio-grid reg-pay" role="radiogroup" aria-label="How would you like to pay?">${enabled.map((p) => `<label class="radio-card"><input type="radio" name="bp_payment" value="${esc(p.id)}" data-label="${esc(p.label)}" data-missing="Please pick how you will pay." required> ${esc(p.label)}</label>`).join("")}</div>`;
+      `<div class="radio-grid reg-pay" role="radiogroup" aria-label="How would you like to pay?">${payChoices(enabled)}</div>`;
     box.querySelector(".bp-payment-help").textContent = "";
     box.querySelector('[name="bp_reference"]').parentElement.firstChild.textContent =
       "Already paid? Type the payment reference here (you can skip this)";
@@ -425,9 +442,9 @@ function paymentFields(form) {
 function enrollmentNextSteps(d, record, p) {
   const pay =
     p?.provider === "bank"
-      ? "Use these bank details:"
+      ? "Deposit or transfer it to this account:"
       : p?.provider === "cash"
-        ? "Pay in person at the salon:"
+        ? `Bring cash to ${settings.address}.`
         : "Use the payment button below.";
   const intro = d.querySelectorAll(":scope > p, :scope > h2");
   const message = encodeURIComponent(
@@ -436,7 +453,7 @@ function enrollmentNextSteps(d, record, p) {
   intro.forEach((el) => el.remove());
   d.querySelector(".bp-close").insertAdjacentHTML(
     "afterend",
-    `<p class="bp-kicker">REGISTRATION RECEIVED</p><h2>We got it, ${esc(record.name.split(" ")[0])}. Now do these 3 things.</h2><ol class="reg-next"><li><h3>Save your reference</h3><p>Take a screenshot of this number:</p><code>${esc(record.id)}</code></li><li><h3>Pay ${money(record.amount)}</h3><p>This is your registration fee. ${pay}</p>${p?.instructions ? `<p class="reg-pay-box">${esc(p.instructions)}</p>` : ""}<div data-pay-slot></div></li><li><h3>Message us on WhatsApp</h3><p>Send your reference and your payment receipt. The team checks your payment and confirms your place.</p></li></ol>`,
+    `<p class="bp-kicker">REGISTRATION RECEIVED</p><h2>We got it, ${esc(record.name.split(" ")[0])}. Now do these 3 things.</h2><ol class="reg-next"><li><h3>Save your reference</h3><p>Take a screenshot of this number:</p><code>${esc(record.id)}</code></li><li><h3>Pay ${money(record.amount)}</h3><p>This is your registration fee. ${pay}</p>${p?.instructions ? `<p class="reg-pay-box">${esc(p.instructions)}</p>` : ""}<div data-pay-slot></div></li><li><h3>Message us on WhatsApp</h3><p>${p?.provider === "cash" ? "Send your reference and tell us when you will come to pay. The team confirms your place." : "Send your reference and your payment receipt. The team checks your payment and confirms your place."}</p></li></ol>`,
   );
   // Keep the payment action beside the payment step, and the invoice at the end.
   d.querySelector("[data-pay-slot]").replaceWith(

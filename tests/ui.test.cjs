@@ -585,6 +585,12 @@ test("owner studio and public forms work on desktop and mobile with isolated API
       "The browser Back button returns one step with answers kept",
     );
     await regNext();
+    assert.deepEqual(
+      await page
+        .locator("#registrationForm [name=bp_payment]")
+        .evaluateAll((els) => els.map((e) => e.value)),
+      ["cash", "bank", "wipay"],
+    );
     await page.locator("#registrationForm [name=bp_payment][value=bank]").check();
     await regNext();
     assert.match(await page.locator("#regReview").textContent(), /Test Street/);
