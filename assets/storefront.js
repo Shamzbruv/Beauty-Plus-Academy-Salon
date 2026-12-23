@@ -300,12 +300,11 @@ export async function initStore(args) {
       day = $("#bookingDate"),
       service = $("#bookingService");
     select.innerHTML =
-      '<option value="">Choose your service and date first</option>';
+      '<option value="">Choose a date first</option>';
     let version = 0;
     const load = async () => {
       const current = ++version;
       if (!day.value || !service.value) return;
-      select.disabled = true;
       select.innerHTML = '<option value="">Checking available times…</option>';
       try {
         const slots = await cmd("slots", {
@@ -315,25 +314,20 @@ export async function initStore(args) {
         if (current !== version) return;
         select.innerHTML = slots.length
           ? '<option value="">Choose an available time</option>' +
-            slots.map((t) => `<option>${t}</option>`).join("")
+            slots
+              .map((t) => {
+                const [h, m] = t.split(":").map(Number);
+                return `<option value="${t}">${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}</option>`;
+              })
+              .join("")
           : '<option value="">No times available — choose another date</option>';
       } catch (e) {
         select.innerHTML =
           '<option value="">Could not load times — try again</option>';
         toast(e.message, true);
-      } finally {
-        select.disabled = false;
       }
     };
     day.addEventListener("change", load);
     service.addEventListener("change", load);
-    $("#book .section-heading p").textContent =
-      "Choose your service, find an available time, and send your request. Your invoice keeps your deposit and balance clear.";
-    $("#book .section-heading h2").textContent =
-      "Your next beautiful moment starts here.";
-    $("#book .form-card").insertAdjacentHTML(
-      "afterbegin",
-      '<div class="booking-steps"><span><b>1</b> Choose your service</span><span><b>2</b> Find your time</span><span><b>3</b> Get your invoice</span></div>',
-    );
   }
 }

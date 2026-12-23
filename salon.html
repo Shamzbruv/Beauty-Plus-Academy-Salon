@@ -592,7 +592,7 @@
             *, *:before, *:after { animation: none !important; transition-duration: 0.01ms !important; }
         }
     </style>
-<link rel="stylesheet" href="assets/site.css?v=7bfb422c6397"><script defer="" src="assets/site.js?v=7bfb422c6397"></script></head>
+<link rel="stylesheet" href="assets/site.css?v=ac9ba7ca66cb"><script defer="" src="assets/site.js?v=ac9ba7ca66cb"></script></head>
 
 <body>
     <div class="noise"></div>
@@ -736,101 +736,11 @@
                 </div>
             </section>
 
-            <!-- BOOKING FORM -->
-            <section class="booking-section" id="book">
-                <div class="container">
-                    <div class="section-heading reveal">
-                        <div class="section-kicker"><i class="fa-solid fa-calendar-check"></i><span data-bp-text="salon-text-41">Booking Request</span></div>
-                        <h2><span data-bp-text="salon-text-42">Ready to book? Send your request now.</span></h2>
-                        <p><span data-bp-text="salon-text-43">Fill in your details below and submit. Your booking request will open WhatsApp pre-filled and ready to send directly to Beauty Plus.</span></p>
-                    </div>
-
-                    <div class="form-card reveal">
-                        <div class="form-top">
-                            <h3><span data-bp-text="salon-text-44">Salon Booking Request</span></h3>
-                            <p><span data-bp-text="salon-text-45">Click any service card above to pre-fill your service selection here, or choose from the dropdown below.</span></p>
-                        </div>
-                        <div class="form-body">
-                            <div class="selected-service-pill">
-                                <strong id="bookingSelectedService"><span data-bp-text="salon-text-46">No service selected yet.</span></strong>
-                                <span id="bookingSelectedMeta"><span data-bp-text="salon-text-47">Click a service card above or choose from the dropdown below to auto-select.</span></span>
-                            </div>
-
-                            <form id="bookingForm">
-                                <div class="form-section-title"><i class="fa-solid fa-calendar-check"></i> Booking Details</div>
-                                <div class="form-grid">
-                                    <div class="field">
-                                        <label for="bookingName">Full Name</label>
-                                        <input id="bookingName" name="bookingName" type="text" placeholder="Your full name" required="">
-                                    </div>
-                                    <div class="field">
-                                        <label for="bookingPhone">Phone / WhatsApp</label>
-                                        <input id="bookingPhone" name="bookingPhone" type="tel" placeholder="876-000-0000" required="">
-                                    </div>
-                                    <div class="field">
-                                        <label for="bookingEmail">Email Address</label>
-                                        <input id="bookingEmail" name="bookingEmail" type="email" placeholder="you@example.com" required="">
-                                    </div>
-                                    <div class="field">
-                                        <label for="bookingContactMethod">Preferred Contact Method</label>
-                                        <select id="bookingContactMethod" name="bookingContactMethod" required="">
-                                            <option value="">Choose one</option>
-                                            <option value="WhatsApp">WhatsApp</option>
-                                            <option value="Phone Call">Phone Call</option>
-                                            <option value="Email">Email</option>
-                                        </select>
-                                    </div>
-                                    <div class="field full">
-                                        <label for="bookingService">Requested Service</label>
-                                        <select id="bookingService" name="bookingService" required=""></select>
-                                    </div>
-                                    <div class="field">
-                                        <label for="bookingDate">Preferred Appointment Date</label>
-                                        <input id="bookingDate" name="bookingDate" type="date" required="">
-                                    </div>
-                                    <div class="field">
-                                        <label for="bookingTime">Preferred Time</label>
-                                        <select id="bookingTime" name="bookingTime" required="">
-                                            <option value="">Choose a time window</option>
-                                            <option value="Morning (9am-12pm)">Morning (9am–12pm)</option>
-                                            <option value="Afternoon (12pm-4pm)">Afternoon (12pm–4pm)</option>
-                                            <option value="Evening (4pm-7pm)">Evening (4pm–7pm)</option>
-                                            <option value="Flexible">Flexible</option>
-                                        </select>
-                                    </div>
-                                    <div class="field full">
-                                        <label for="bookingNotes">Notes for the salon</label>
-                                        <textarea id="bookingNotes" name="bookingNotes" rows="4" placeholder="Add style ideas, hair length, special requests, or anything the salon should know…"></textarea>
-                                    </div>
-                                </div>
-
-                                <!-- Deposit Display -->
-                                <div id="depositContainer" style="display:none; margin-top:20px; padding:16px; border-radius:18px; background:rgba(214,168,61,0.15); border:1px solid rgba(214,168,61,0.3); text-align:center;">
-                                    <p style="color:var(--royal-blue); font-weight:700; margin-bottom:6px; font-size:0.95rem;">Required 50% Deposit to Secure Booking</p>
-                                    <h4 id="depositAmountDisplay" style="color:#594309; font-size:1.6rem; font-weight:900;">JMD $0</h4>
-                                    <p style="color:var(--muted); font-size:0.8rem; margin-top:4px;">*Services with variable pricing have a flat deposit of $1,500.</p>
-                                </div>
-
-                                <button type="submit" class="btn btn-primary" style="width:100%;margin-top:18px;padding:16px;" id="bookingSubmitBtn">
-                                    <i class="fa-solid fa-credit-card"></i> Pay Deposit via WiPay
-                                </button>
-                                <p class="form-helper" style="text-align:center;">Your request will be reviewed by the salon. Appointment and payment are subject to confirmation.</p>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            </section>
         </main>
-
-        <!-- SUCCESS TOAST -->
-        <div id="bookingToast" style="display: none; position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #10b981; color: white; padding: 16px 24px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); z-index: 1000; font-weight: 600; align-items: center; gap: 12px;">
-            <i class="fa-solid fa-circle-check" style="font-size: 1.2rem;"></i>
-            <span><span data-bp-text="salon-text-48">Booking deposit successful! A confirmation email is being sent to you and the salon.</span></span>
-        </div>
 
         <!-- STICKY CTA -->
         <div class="sticky-cta">
-            <a class="quick-btn" href="#book" aria-label="Book a service" data-bp-link="salon-link-49"><i class="fa-solid fa-calendar-check"></i></a>
+            <a class="quick-btn" href="book.html" aria-label="Book a service" data-bp-link="salon-link-49"><i class="fa-solid fa-calendar-check"></i></a>
             <a class="quick-btn" href="https://wa.me/18764580603" target="_blank" rel="noopener" aria-label="WhatsApp Beauty Plus" data-bp-link="salon-link-50"><i class="fa-brands fa-whatsapp"></i></a>
             <a class="quick-btn" href="#top" aria-label="Back to top" data-bp-link="salon-link-51"><i class="fa-solid fa-arrow-up"></i></a>
         </div>

@@ -36,6 +36,7 @@ Promise.all(
       "salon.html",
       "enroll.html",
       "register.html",
+      "book.html",
       "events.html",
       "shop.html",
       "invoice.html",

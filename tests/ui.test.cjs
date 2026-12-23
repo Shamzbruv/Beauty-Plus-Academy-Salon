@@ -531,32 +531,82 @@ test("owner studio and public forms work on desktop and mobile with isolated API
       assert.ok(await page.locator("#help").isVisible());
       await page.locator("#help [data-close]").first().click();
     }
+    await page.getByRole("button", { name: "Salon services", exact: true }).click();
+    const deposit = page.locator('[data-deposit="service-1"]');
+    await deposit.fill("130");
+    await deposit.press("Tab");
+    await page.waitForFunction(() =>
+      document.body.textContent.includes("between 0 and 100 percent"),
+    );
+    assert.equal(await deposit.inputValue(), "", "A wrong deposit is not kept");
+    await deposit.fill("30");
+    await deposit.press("Tab");
+    await page.waitForFunction(() =>
+      document
+        .querySelector('[data-deposit="service-1"]')
+        .closest("td")
+        .textContent.includes("1,875"),
+    );
+    assert.equal(
+      rows.find((r) => r.id === "service-1").data.deposit_percent,
+      30,
+    );
+    rows.find((r) => r.id === "service-3").data.deposit_percent = 0;
+    await page.goto("http://localhost/salon.html#book");
+    await page.waitForURL("**/book.html");
     await page.goto("http://localhost/salon.html");
     await page.waitForSelector("#bp-business");
     assert.equal(await page.locator("#serviceGrid .service-card").count(), 41);
-    await page.locator("#bookingService").selectOption("service-1");
+    assert.equal(await page.locator("#bookingForm").count(), 0);
+    await page.locator('[data-service="service-1"]').click();
+    await page.waitForURL("**/book.html?service=service-1");
+    await page.waitForSelector("#bp-business");
+    assert.equal(await page.locator("#bookingService").inputValue(), "service-1");
+    assert.match(await page.locator("#serviceDetails").textContent(), /1,875.*30%/);
+    const bookNext = () =>
+      page.locator("#bookingForm [data-reg-next]:visible").click();
+    await bookNext();
+    await page.locator("#bookingDate").fill("2027-03-01");
+    await bookNext();
     assert.match(
-      await page.locator("#depositAmountDisplay").textContent(),
-      /3,125/,
+      await page.locator("#bookingForm .reg-error").textContent(),
+      /pick a time/,
     );
+    await page.locator("#bookingTime").selectOption("10:00");
+    await bookNext();
     await page.locator("#bookingName").fill("Test Client");
     await page.locator("#bookingPhone").fill("8765550000");
     await page.locator("#bookingEmail").fill("test@example.com");
-    await page.locator("#bookingContactMethod").selectOption("Email");
-    await page.locator("#bookingDate").fill("2027-03-01");
-    await page.locator("#bookingTime").selectOption("10:00");
+    await page.locator("[name=bookingContactMethod][value=Email]").check();
+    await bookNext();
     assert.deepEqual(
       await page
-        .locator("#bookingForm [name=bp_payment] option")
-        .evaluateAll((els) => els.map((e) => e.value).filter(Boolean)),
-      ["bank", "cash"],
+        .locator("#bookingForm [name=bp_payment]")
+        .evaluateAll((els) => els.map((e) => e.value)),
+      ["cash", "bank"],
       "Appointments offer only the methods the owner ticked",
     );
-    await page.locator("#bookingForm [name=bp_payment]").selectOption("bank");
+    await page.locator("#bookingForm [name=bp_payment][value=bank]").check();
+    await bookNext();
+    // A new service clears the time; the form returns there instead of sending without one.
+    await page.locator('[data-reg-edit="0"]').click();
+    await page.locator("#bookingService").selectOption("service-3");
+    await bookNext();
+    assert.match(await page.locator("#regStepNumber").textContent(), /2 of 5/);
+    await page.locator("#bookingTime").selectOption("10:00");
+    await bookNext();
+    assert.match(await page.locator("#regReview").textContent(), /No deposit needed/);
+    await page.locator('[data-reg-edit="0"]').click();
+    await page.locator("#bookingService").selectOption("service-1");
+    await bookNext();
+    await page.locator("#bookingTime").selectOption("10:00");
+    await bookNext();
+    assert.match(await page.locator("#regReview").textContent(), /10:00 am/);
     await page.locator("#bookingForm .bp-consent input").check();
     await page.locator("#bookingSubmitBtn").click();
     await page.waitForSelector(".bp-dialog[open]");
-    assert.equal(submissions.at(-1).amount, 3125);
+    assert.equal(submissions.at(-1).data.time, "10:00");
+    assert.equal(submissions.at(-1).amount, 1875);
     assert.match(
       await page.locator(".bp-dialog[open]").textContent(),
       /3,100/,

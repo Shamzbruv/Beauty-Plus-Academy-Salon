@@ -1,3 +1,4 @@
+import { depositFor } from "./deposits.js";
 import { PAYMENT_USES, offeredFor } from "./payment-uses.js";
 import { studio, command as studioCommand } from "./studio.js";
 import {
@@ -113,7 +114,8 @@ const helps = {
   ],
   service: [
     "Add, change, or archive a service. Set its category, price in Jamaican dollars, duration, and description.",
-    "Leave price blank for a consultation or variable price. The deposit settings are under Business settings.",
+    "Set each service's deposit in the Deposit column. Type a percentage, or a dollar amount for services without a price. It saves by itself. Leave it blank to use your standard deposit from Business settings, or type 0 for no deposit.",
+    "Leave price blank for a consultation or variable price.",
     "A draft is private. Published services appear in the catalog and booking form. Archived services can be restored from the Archived filter.",
   ],
   course: [
@@ -179,6 +181,8 @@ const schema = {
     ["category", "Category", "text", "Hair & beauty"],
     ["price", "Price (JMD)", "number"],
     ["price_from", "Show “From” before the price", "bool"],
+    ["deposit_percent", "Deposit (% of the price)", "number", "Blank = your standard deposit"],
+    ["deposit_amount", "Deposit if there is no price (JMD)", "number", "Blank = your standard amount"],
     ["duration", "Duration", "text", "e.g. 1 hr"],
     ["description", "Description", "textarea"],
     ["featured", "Featured service", "bool"],
@@ -465,6 +469,9 @@ function listContent(kind) {
       title,
       `<button class="button primary" data-new="${kind}">${icon("plus")} Add ${kind === "gallery" ? "image & story" : kind}</button>`,
     ) +
+    (kind === "service"
+      ? `<div class="notice">Type the deposit you want for each service. It saves by itself. Leave it blank to use your standard deposit (${Number(config().deposit_percent)}%, or ${money(config().variable_deposit)} for services without a price). Type 0 for no deposit.</div>`
+      : "") +
     filters +
     (!list.length
       ? empty(
@@ -475,7 +482,7 @@ function listContent(kind) {
         )
       : cards
         ? `<div class="content-grid">${list.map((r) => `<article class="item-card">${r.kind === "promotion" ? `<div class="promo-preview"><small>${esc(r.data.display || "banner")} • ${esc(r.data.badge || "SPECIAL OFFER")}</small><strong>${esc(r.title)}</strong><p>${esc(r.data.description || "Your next special starts here.")}</p></div>` : r.data.image ? `<img src="${esc(safeURL(r.data.image, true))}" alt="${esc(r.data.alt || r.title)}">` : ""}<div class="item-card-body">${r.kind === "promotion" ? "" : `<h3>${esc(r.title)}</h3>`}<p>${esc((r.data.story || r.data.description || r.data.quote || r.data.answer || r.data.tag || "").slice(0, 180))}</p>${r.kind === "event" ? `<p>${esc(date(r.data.starts_at))}<br>${esc(r.data.location)}</p><div class="notice">${submissions.filter((s) => s.content_id === r.id && !["cancelled", "waitlisted"].includes(s.status)).length} / ${r.data.capacity || "∞"} places · ${submissions.filter((s) => s.content_id === r.id && s.status === "waitlisted").length} waitlisted</div><button class="button small" data-event-requests="${r.id}">View registrations & export →</button>` : ""}<div class="item-card-footer">${badge(r.status)}${editButton(r)}</div></div></article>`).join("")}</div>`
-        : `<div class="table-wrap"><table><thead><tr><th>${kind === "course" ? "Course" : "Service"}</th><th>Category</th><th>Fee</th><th>Visibility</th><th></th></tr></thead><tbody>${list.map((r) => `<tr><td><strong>${esc(r.title)}</strong><small>${esc(kind === "course" ? r.data.schedule : r.data.duration)}</small></td><td>${esc(r.data.category)}</td><td>${r.data.price == null ? "Consultation" : money(r.data.price)}${r.data.kit_price ? `<small>With kit: ${money(r.data.kit_price)}</small>` : ""}</td><td>${badge(r.status)}</td><td class="actions">${editButton(r)}</td></tr>`).join("")}</tbody></table></div>`)
+        : `<div class="table-wrap"><table><thead><tr><th>${kind === "course" ? "Course" : "Service"}</th><th>Category</th><th>Fee</th>${kind === "service" ? "<th>Deposit</th>" : ""}<th>Visibility</th><th></th></tr></thead><tbody>${list.map((r) => `<tr><td><strong>${esc(r.title)}</strong><small>${esc(kind === "course" ? r.data.schedule : r.data.duration)}</small></td><td>${esc(r.data.category)}</td><td>${r.data.price == null ? "Consultation" : money(r.data.price)}${r.data.kit_price ? `<small>With kit: ${money(r.data.kit_price)}</small>` : ""}</td>${kind === "service" ? `<td>${depositCell(r)}</td>` : ""}<td>${badge(r.status)}</td><td class="actions">${editButton(r)}</td></tr>`).join("")}</tbody></table></div>`)
   );
 }
 function pages() {
@@ -623,6 +630,47 @@ const providers = {
     url: "",
   },
 };
+// Services with a price take a percentage; the others take a dollar amount.
+const depositKey = (r) =>
+  r.data.price == null ? "deposit_amount" : "deposit_percent";
+const depositNote = (r) => {
+  const amount = depositFor(r, config());
+  return amount ? "Client pays " + money(amount) : "No deposit";
+};
+function depositCell(r) {
+  const key = depositKey(r),
+    percent = key === "deposit_percent";
+  return `<label class="deposit-cell">${percent ? "" : "JMD "}<input type="number" min="0" ${percent ? 'max="100"' : ""} step="${percent ? "1" : "100"}" data-deposit="${esc(r.id)}" value="${esc(r.data[key] ?? "")}" placeholder="${esc(percent ? config().deposit_percent : config().variable_deposit)}" aria-label="Deposit for ${esc(r.title)}">${percent ? " %" : ""}</label><small data-deposit-note>${esc(depositNote(r))}</small>`;
+}
+async function saveDeposit(input) {
+  const row = content.find((r) => r.id === input.dataset.deposit),
+    key = depositKey(row),
+    old = row.data[key] ?? "";
+  try {
+    const value = input.value.trim() === "" ? null : Number(input.value);
+    if (input.validity.badInput || value < 0 || (key === "deposit_percent" && value > 100))
+      throw new Error(
+        key === "deposit_percent"
+          ? "The deposit must be between 0 and 100 percent."
+          : "The deposit must be 0 or more.",
+      );
+    input.disabled = true;
+    await saveContent({ ...row, data: { ...row.data, [key]: value } });
+    await load();
+    const saved = content.find((r) => r.id === row.id);
+    const note = input.closest("td")?.querySelector("[data-deposit-note]");
+    if (note) note.textContent = depositNote(saved);
+    toast(`Saved. ${row.title}: ${depositNote(saved)}.`);
+  } catch (err) {
+    input.value = old;
+    toast(err.message, true);
+  } finally {
+    input.disabled = false;
+  }
+}
+document.addEventListener("change", (e) => {
+  if (e.target.dataset?.deposit) saveDeposit(e.target);
+});
 function paymentSummary(methods) {
   return Object.entries(PAYMENT_USES)
     .map(([use, name]) => {
@@ -666,8 +714,8 @@ const settingFields = [
   ["address", "Business address"],
   ["hours", "Opening hours"],
   ["registration_fee", "Registration fee (JMD)", "number"],
-  ["deposit_percent", "Booking deposit (%)", "number"],
-  ["variable_deposit", "Deposit for variable-price services (JMD)", "number"],
+  ["deposit_percent", "Standard booking deposit (%)", "number"],
+  ["variable_deposit", "Standard deposit for services without a price (JMD)", "number"],
   ["cancellation_policy", "Cancellation / refund policy", "textarea"],
   ["privacy_policy", "Privacy information", "textarea"],
   ["index_title", "Homepage search title"],
@@ -953,6 +1001,8 @@ function validateContent(kind, d, status) {
     )
       throw new Error("Registration must close before the event begins.");
   }
+  if (kind === "service" && d.deposit_percent > 100)
+    throw new Error("The deposit must be between 0 and 100 percent.");
   if (["course", "event"].includes(kind) && (d.price == null || d.price < 0))
     throw new Error("Enter a price, or 0 for free.");
   if (

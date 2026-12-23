@@ -1,17 +1,30 @@
 import { initStore } from "./storefront.js";
 import { offeredFor } from "./payment-uses.js";
 import { initRegistration } from "./registration.js";
+import { initBooking, servicePrice } from "./booking.js";
 import { db, esc, money, date, safeURL, checked, toast } from "./core.js";
 const $ = (s) => document.querySelector(s);
 let rows = [],
   settings = {},
   courses = [],
   services = [],
-  registration = null;
-const onRegisterPage = /\/register(\.html)?$/.test(location.pathname);
-// Old links and bookmarks pointed at the form when it was part of the academy page.
-if (/\/enroll(\.html)?$/.test(location.pathname) && location.hash === "#register")
-  location.replace("register.html");
+  registration = null,
+  booking = null;
+const onPage = (name) => new RegExp(`/${name}(\\.html)?$`).test(location.pathname);
+// Each form has a page of its own: anchor, page, the page it used to be part of.
+const FORM_PAGES = [
+  ["register", "register", "enroll"],
+  ["book", "book", "salon"],
+];
+const formPage = FORM_PAGES.find(([, page]) => onPage(page));
+// Old links and bookmarks pointed at the forms when they were part of longer pages.
+function followOldLink() {
+  for (const [anchor, page, from] of FORM_PAGES)
+    if (onPage(from) && location.hash === "#" + anchor)
+      location.replace(page + ".html");
+}
+followOldLink();
+window.addEventListener("hashchange", followOldLink);
 const of = (kind) => rows.filter((r) => r.kind === kind);
 function image(url, alt = "") {
   return `<img src="${esc(safeURL(url, true))}" alt="${esc(alt)}" loading="lazy">`;
@@ -62,11 +75,12 @@ function applyPages() {
       el.alt = d.alt || "";
     } else {
       const link = safeURL(d.value) || "#";
-      el.href = /#register$/.test(link)
-        ? onRegisterPage
-          ? "#register"
-          : "register.html"
-        : link;
+      const target = FORM_PAGES.find(([anchor]) => link.endsWith("#" + anchor));
+      el.href = !target
+        ? link
+        : target === formPage
+          ? "#" + target[0]
+          : target[1] + ".html";
     }
   }
   document
@@ -213,10 +227,6 @@ function serviceCatalog() {
     ...new Set(services.map((s) => s.data.category)),
   ];
   const categories = $("#categoryList");
-  const price = (s) =>
-    s.data.price == null
-      ? "Contact salon"
-      : (s.data.price_from ? "From " : "") + money(s.data.price);
   const render = () => {
     categories.innerHTML = cats
       .map(
@@ -239,7 +249,7 @@ function serviceCatalog() {
         )
         .map(
           (s) =>
-            `<button type="button" class="service-card" data-service="${s.id}"><div class="service-top"><h4 class="service-title">${esc(s.title)}</h4><span class="service-price">${esc(price(s))}</span></div><p class="service-meta">${esc(s.data.duration || "By appointment")}</p><p class="service-desc">${esc(s.data.description)}</p><span class="service-action-link">Request an appointment →</span></button>`,
+            `<a class="service-card" data-service="${esc(s.id)}" href="book.html?service=${encodeURIComponent(s.id)}"><div class="service-top"><h4 class="service-title">${esc(s.title)}</h4><span class="service-price">${esc(servicePrice(s))}</span></div><p class="service-meta">${esc(s.data.duration || "By appointment")}</p><p class="service-desc">${esc(s.data.description)}</p><span class="service-action-link">Book this service →</span></a>`,
         )
         .join("") || "<p>No services match. Try another search.</p>";
   };
@@ -251,43 +261,6 @@ function serviceCatalog() {
     }
   };
   $("#serviceSearch").oninput = render;
-  $("#bookingService").innerHTML =
-    '<option value="">Choose a service</option>' +
-    services
-      .map(
-        (s) =>
-          `<option value="${s.id}">${esc(s.title)} — ${esc(price(s))}</option>`,
-      )
-      .join("");
-  $("#serviceGrid").onclick = (e) => {
-    const b = e.target.closest("[data-service]");
-    if (b) {
-      $("#bookingService").value = b.dataset.service;
-      $("#bookingService").dispatchEvent(new Event("change"));
-      $("#book").scrollIntoView({ behavior: "smooth" });
-    }
-  };
-  $("#bookingService").onchange = () => {
-    const s = services.find((s) => s.id === $("#bookingService").value);
-    $("#depositContainer").style.display = s ? "block" : "none";
-    if (s) {
-      $("#bookingSelectedService").textContent = s.title;
-      $("#bookingSelectedMeta").textContent = price(s);
-      $("#depositAmountDisplay").textContent = money(
-        s.data.price == null
-          ? settings.variable_deposit
-          : (s.data.price * settings.deposit_percent) / 100,
-      );
-    }
-  };
-  $("#depositContainer p").textContent =
-    `${settings.deposit_percent}% deposit requested. Appointment subject to confirmation.`;
-  $("#bookingDate").min = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Jamaica",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
   render();
 }
 function courseOptions() {
@@ -429,7 +402,7 @@ function paymentFields(form, use) {
   const box = document.createElement("div");
   box.className = "bp-payment-fields";
   box.innerHTML = `<label>How would you like to pay?<select name="bp_payment" required><option value="">Choose payment method</option>${enabled.map((p) => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join("")}</select></label><p class="bp-payment-help">Select a method to see the instructions.</p><label>Payment reference (if already sent)<input name="bp_reference" maxlength="200" placeholder="Optional — the team will check it"></label><label class="bp-consent"><input type="checkbox" required> I agree to be contacted about this request and accept the cancellation and privacy information below.</label><p class="bp-small">${esc(settings.cancellation_policy)} ${esc(settings.privacy_policy)}</p><label class="bp-trap" aria-hidden="true">Leave empty<input name="bp_website" tabindex="-1" autocomplete="off"></label>`;
-  if (form.id === "registrationForm") {
+  if (form.classList.contains("guided-form")) {
     // Large tap targets with the plain-language choice, in place of a menu.
     box.querySelector("label").outerHTML =
       `<div class="radio-grid reg-pay" role="radiogroup" aria-label="How would you like to pay?">${payChoices(enabled)}</div>`;
@@ -451,24 +424,36 @@ function paymentFields(form, use) {
       "Secure payment instructions will be shown after you submit. Payment is checked by the salon.";
   };
 }
-function enrollmentNextSteps(d, record, p) {
+function nextSteps(d, record, p, receipt) {
+  const course = record.kind === "enrollment",
+    amount = Number(record.amount),
+    balance = Number(receipt.total) - amount;
   const pay =
     p?.provider === "bank"
       ? "Deposit or transfer it to this account:"
       : p?.provider === "cash"
         ? `Bring cash to ${settings.address}.`
         : "Use the payment button below.";
+  const what = course
+    ? "This is your registration fee."
+    : `This is your deposit.${balance > 0 ? ` You will still owe ${money(balance)} for the service.` : ""}`;
+  const place = course ? "your place" : "your appointment";
+  const send = !amount
+    ? `Send your reference. The team confirms ${place}.`
+    : p?.provider === "cash"
+      ? `Send your reference and tell us when you will come to pay. The team confirms ${place}.`
+      : `Send your reference and your payment receipt. The team checks your payment and confirms ${place}.`;
   const intro = d.querySelectorAll(":scope > p, :scope > h2");
   const message = encodeURIComponent(
-    `Hello, I registered for ${record.data.item}. My reference is ${record.id}. Name: ${record.name}`,
+    `Hello, I ${course ? "registered for" : "booked"} ${record.data.item}${course ? "" : ` on ${record.data.date} at ${record.data.time}`}. My reference is ${record.id}. Name: ${record.name}`,
   );
   intro.forEach((el) => el.remove());
   d.querySelector(".bp-close").insertAdjacentHTML(
     "afterend",
-    `<p class="bp-kicker">REGISTRATION RECEIVED</p><h2>We got it, ${esc(record.name.split(" ")[0])}. Now do these 3 things.</h2><ol class="reg-next"><li><h3>Save your reference</h3><p>Take a screenshot of this number:</p><code>${esc(record.id)}</code></li><li><h3>Pay ${money(record.amount)}</h3><p>This is your registration fee. ${pay}</p>${p?.instructions ? `<p class="reg-pay-box">${esc(p.instructions)}</p>` : ""}<div data-pay-slot></div></li><li><h3>Message us on WhatsApp</h3><p>${p?.provider === "cash" ? "Send your reference and tell us when you will come to pay. The team confirms your place." : "Send your reference and your payment receipt. The team checks your payment and confirms your place."}</p></li></ol>`,
+    `<p class="bp-kicker">${course ? "REGISTRATION" : "BOOKING REQUEST"} RECEIVED</p><h2>We got it, ${esc(record.name.split(" ")[0])}. Now do these ${amount ? 3 : 2} things.</h2><ol class="reg-next"><li><h3>Save your reference</h3><p>Take a screenshot of this number:</p><code>${esc(record.id)}</code></li>${amount ? `<li><h3>Pay ${money(amount)}</h3><p>${what} ${esc(pay)}</p>${p?.instructions ? `<p class="reg-pay-box">${esc(p.instructions)}</p>` : ""}<div data-pay-slot></div></li>` : ""}<li><h3>Message us on WhatsApp</h3><p>${send}</p></li></ol>`,
   );
   // Keep the payment action beside the payment step, and the invoice at the end.
-  d.querySelector("[data-pay-slot]").replaceWith(
+  d.querySelector("[data-pay-slot]")?.replaceWith(
     d.querySelector("#bp-payment-action"),
   );
   const whatsapp = d.querySelector(":scope > .bp-button");
@@ -530,16 +515,17 @@ async function submit(form, record) {
     const d = document.createElement("dialog");
     d.className = "bp-dialog";
     d.innerHTML = `<button class="bp-close" aria-label="Close confirmation">×</button><p class="bp-kicker">REQUEST RECEIVED</p><h2>Thank you, ${esc(record.name.split(" ")[0])}.</h2><p>Your reference is <strong>${esc(id)}</strong>. Keep this for payment and follow-up.</p><p>${record.kind === "event" ? (waitlisted ? "You are on the waitlist. Please wait for the team to offer a place before paying." : "Your registration is saved. The team will confirm your place.") : "The team will review your request and confirm availability."}</p><p>${esc(waitlisted ? "No payment is requested while you are on the waitlist." : p?.instructions || (Number(record.amount) === 0 ? "No payment is required for this request." : "Contact the salon to complete payment."))}</p><p><strong>${waitlisted ? "Waitlisted — please wait before paying." : Number(record.amount) === 0 ? "No payment required." : "Amount requested: " + money(record.amount) + " • awaiting verification."}</strong> A request or payment link is not proof of payment.</p><div id="bp-payment-action"></div><a class="bp-button" target="_blank" rel="noopener" href="https://wa.me/${esc(settings.whatsapp)}?text=${encodeURIComponent("Hello, my Beauty Plus request is " + id + ". Please confirm my place and payment instructions. Name: " + record.name)}">Contact Beauty Plus</a>`;
-    if (record.kind === "enrollment") enrollmentNextSteps(d, record, p);
+    const guided = ["enrollment", "booking"].includes(record.kind);
+    if (guided) nextSteps(d, record, p, receipt);
     document.body.append(d);
     d.querySelector("button").onclick = () => d.close();
     d.addEventListener("close", () => d.remove());
     d.showModal();
     const invoiceLink = `<a class="bp-button" href="/invoice.html?token=${receipt.access_token}" target="_blank" rel="noopener">View & download your invoice</a>`;
-    if (record.kind === "enrollment")
+    if (guided)
       d.insertAdjacentHTML(
         "beforeend",
-        `<p>Keep your invoice too. You need it later to pay your course fee.</p>${invoiceLink}`,
+        `<p>${record.kind === "enrollment" ? "Keep your invoice too. You need it later to pay your course fee." : "Keep your invoice too. It shows your deposit and balance."}</p>${invoiceLink}`,
       );
     else
       d.querySelector("#bp-payment-action").insertAdjacentHTML(
@@ -613,6 +599,12 @@ function wireForms() {
     const f = document.getElementById(id);
     if (!f) continue;
     paymentFields(f, kind === "booking" ? "appointments" : "registration");
+    if (kind === "booking")
+      booking = initBooking({
+        services,
+        settings,
+        selected: new URLSearchParams(location.search).get("service"),
+      });
     if (kind === "enrollment")
       registration = initRegistration({
         courses,
@@ -621,12 +613,13 @@ function wireForms() {
       });
     f.querySelector('button[type="submit"]').textContent = {
       tuition: "Save payment request",
-      booking: "Send booking request",
+      booking: "Send my booking",
       enrollment: "Send my registration",
     }[kind];
     f.onsubmit = (e) => {
       e.preventDefault();
       if (kind === "enrollment" && !registration.ready()) return;
+      if (kind === "booking" && !booking.ready()) return;
       const d = Object.fromEntries(new FormData(f));
       let record;
       if (kind === "booking") {
@@ -637,10 +630,7 @@ function wireForms() {
           name: d.bookingName,
           email: d.bookingEmail,
           phone: d.bookingPhone,
-          amount:
-            s.data.price == null
-              ? settings.variable_deposit
-              : (s.data.price * settings.deposit_percent) / 100,
+          amount: booking.deposit(),
           data: {
             item: s.title,
             date: d.bookingDate,
@@ -833,17 +823,19 @@ async function boot() {
       settings,
       shop: rows.find((r) => r.id === "shop-settings")?.data || {},
     });
-    if (!onRegisterPage) events();
+    if (!formPage) events();
     extras();
     applyPages();
-    if (onRegisterPage && settings.hidden_sections?.includes("register"))
+    if (formPage && settings.hidden_sections?.includes(formPage[0]))
       section(
         "registration-closed",
-        "Online registration is closed right now.",
+        formPage[0] === "book"
+          ? "Online booking is closed right now."
+          : "Online registration is closed right now.",
         `<p>Please call or WhatsApp ${esc(settings.phone)} for help.</p>`,
       );
     // Offers would cover the form while someone is filling it in.
-    if (!onRegisterPage) {
+    if (!formPage) {
       promotions();
       setInterval(promotions, 60000);
     }

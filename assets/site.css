@@ -976,7 +976,7 @@
   color: #f5d47a;
   font-weight: 800;
 }
-#registrationForm {
+.guided-form {
   background: #fff;
   color: #17253e;
   scroll-margin-top: 120px;
@@ -1388,4 +1388,7 @@ a.course-enroll-btn {
 }
 .reg-page .reg-ready li {
   padding-block: 2px;
+}
+.guided-form .form-grid + .field {
+  margin-top: 18px;
 }

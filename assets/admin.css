@@ -1935,3 +1935,14 @@ dialog::backdrop {
     grid-template-columns: 1fr;
   }
 }
+.deposit-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.deposit-cell input {
+  width: 88px;
+  min-height: 40px;
+  padding: 8px 10px;
+}
